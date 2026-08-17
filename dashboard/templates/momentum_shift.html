@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set auto_refresh_seconds = 30 %}
+{% block content %}
+  <h2>Momentum shift</h2>
+  <div class="card" style="padding:16px;">
+    <p style="color:#9aa0a6; font-size:13px;">
+      Compares the two most recent 5-minute bars for every stock to catch acceleration or fading
+      <strong>as it happens</strong> — refreshes every 15 minutes throughout the day, not just at open.
+      This doesn't predict anything before it happens; it flags a change already underway.
+    </p>
+    <ul style="color:#9aa0a6; font-size:13px; margin-top:4px;">
+      <li><span class="badge badge-buy">ACCELERATING UP</span> — already rising, and speeding up</li>
+      <li><span class="badge badge-hold">LOSING STEAM</span> — still rising, but slowing down</li>
+      <li><span class="badge badge-sell">ACCELERATING DOWN</span> — already falling, and speeding up</li>
+      <li><span class="badge badge-buy">REVERSING UP</span> — was falling, now turning up</li>
+    </ul>
+  </div>
+
+  {% if not has_data %}
+  <div class="card">No momentum shifts detected in the current scan (or today's run hasn't happened yet).</div>
+  {% else %}
+  <h3>{{ run_date }}</h3>
+  <div class="card">
+    <table>
+      <tr>
+        <th>Rank</th><th>Symbol</th><th>Classification</th><th>Prior 5-min</th><th>Recent 5-min</th>
+        <th>Shift</th><th>Price</th><th>Vol confirmed</th>
+      </tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.rank }}</td><td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td><span class="badge {{ 'badge-buy' if 'UP' in r.classification and 'ACCEL' in r.classification or r.classification == 'REVERSING UP' else ('badge-sell' if 'DOWN' in r.classification else 'badge-hold') }}">{{ r.classification }}</span></td>
+        <td class="{{ 'pos' if r.prior_5min_return_pct > 0 else 'neg' }}">{{ '%.3f'|format(r.prior_5min_return_pct) }}%</td>
+        <td class="{{ 'pos' if r.recent_5min_return_pct > 0 else 'neg' }}">{{ '%.3f'|format(r.recent_5min_return_pct) }}%</td>
+        <td class="{{ 'pos' if r.shift_pct > 0 else 'neg' }}">{{ '%.3f'|format(r.shift_pct) }}%</td>
+        <td>₹{{ '%.2f'|format(r.price) }}</td>
+        <td>{{ 'Yes' if r.volume_confirmed else 'No' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+{% endblock %}

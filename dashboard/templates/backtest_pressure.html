@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+{% if not has_data %}
+  <div class="card">No Market Pressure backtest results yet — run <code>python -m backtest.pressure_backtest</code> first.</div>
+{% else %}
+  <h2>Backtest: Market Pressure Score (does a higher score predict better returns?)</h2>
+  <p style="color:#9aa0a6; font-size: 13px; max-width: 720px;">
+    Market Pressure Score isn't a trade trigger — it's a continuous 0-100 ranking — so this isn't a win-rate simulation
+    like <a href="/backtest/intraday">Breakout Confirmation's backtest</a>. Instead it samples the score at thousands of
+    points across real historical 5-min bars and checks whether a higher score actually preceded a better 30/60-minute
+    forward return, with the same no-lookahead discipline. Order-flow and news sentiment run in their documented
+    fallback/neutral modes here (no historical order-book or news data for a walk-forward test) — this validates the
+    momentum/RVOL/breakout/VWAP core of the score, not the full live blend. See <a href="/how-it-works#pressure">How It Works</a>.
+  </p>
+
+  {% if report.error %}
+  <div class="card">{{ report.error }}</div>
+  {% else %}
+  <div class="card metrics">
+    <div class="metric"><div class="label">Samples</div><div class="value">{{ '{:,}'.format(report.total_samples) }}</div></div>
+    <div class="metric"><div class="label">Correlation (score vs 30m fwd return)</div><div class="value {{ 'pos' if report.correlation_score_vs_fwd_ret_30m > 0.1 else '' }}">{{ '%.3f'|format(report.correlation_score_vs_fwd_ret_30m) }}</div></div>
+    <div class="metric"><div class="label">Correlation (score vs 60m fwd return)</div><div class="value {{ 'pos' if report.correlation_score_vs_fwd_ret_60m > 0.1 else '' }}">{{ '%.3f'|format(report.correlation_score_vs_fwd_ret_60m) }}</div></div>
+  </div>
+  <p style="color:#9aa0a6; font-size:12px;">A correlation near 0 means the score has no measurable linear relationship with what happens next. Above ~0.1-0.2 would start to suggest a real, if modest, predictive relationship; below that, treat the score as descriptive only.</p>
+
+  <div class="card">
+    <table>
+      <tr><th style="text-align:left;">Score bucket</th><th>Samples</th><th>Avg 30m fwd return</th><th>Avg 60m fwd return</th><th>% positive (60m)</th></tr>
+      {% for b in report.buckets %}
+      <tr>
+        <td style="text-align:left;">{{ b.bucket }}</td>
+        <td>{{ '{:,}'.format(b.samples) }}</td>
+        <td class="{{ 'pos' if b.avg_fwd_ret_30m_pct > 0 else 'neg' }}">{{ '%.3f'|format(b.avg_fwd_ret_30m_pct) }}%</td>
+        <td class="{{ 'pos' if b.avg_fwd_ret_60m_pct > 0 else 'neg' }}">{{ '%.3f'|format(b.avg_fwd_ret_60m_pct) }}%</td>
+        <td>{{ '%.0f'|format(b.pct_positive_60m * 100) }}%</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  <p style="color:#9aa0a6; font-size:12px;">{{ report.note }}</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,119 @@
+universe:
+  nse_list_url: "https://archives.nseindia.com/content/equities/EQUITY_L.csv"
+  cache_path: "data_cache/nse_universe.csv"
+  cache_days: 7
+
+news:
+  rss_feeds:
+    - name: economic_times_markets
+      url: "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"
+    - name: moneycontrol_business
+      url: "https://www.moneycontrol.com/rss/business.xml"
+    - name: moneycontrol_marketreports
+      url: "https://www.moneycontrol.com/rss/marketreports.xml"
+    - name: moneycontrol_latestnews
+      url: "https://www.moneycontrol.com/rss/latestnews.xml"
+    - name: livemint_markets
+      url: "https://www.livemint.com/rss/markets"
+  gdelt:
+    enabled: true
+    doc_api: "https://api.gdeltproject.org/api/v2/doc/doc"
+    query: "(stock OR shares OR earnings OR results OR NSE OR BSE) India"
+  lookback_hours: 20
+
+price:
+  source: "yfinance"        # switches to "kite" automatically if kite is enabled and a valid token is present
+  suffix: ".NS"
+  history_days: 260         # >=200 trading days needed for SMA200 (signals/indicator_score.py); yfinance
+                             # bulk-fetch time is dominated by per-batch round-trips, not row count, so this
+                             # doesn't meaningfully slow down the fetch vs the old 120
+  cache_dir: "data_cache/prices"
+  batch_size: 150
+
+flows:
+  fii_dii_url: "https://www.nseindia.com/api/fiidiiTradeReact"
+  bulk_deals_url: "https://archives.nseindia.com/content/equities/bulk.csv"
+  block_deals_url: "https://archives.nseindia.com/content/equities/block.csv"
+  cache_dir: "data_cache/flows"
+
+scoring:
+  weights:
+    technical: 0.22
+    sentiment: 0.18
+    sentiment_trend: 0.08  # is news getting better/worse right now, not just its current level -- see signals/sentiment.py
+    bulk_block_deals: 0.15
+    fii_dii_tilt: 0.07
+    opening_range: 0.30   # confirmed first-hour price action; see signals/opening_range.py
+  intraday_weights:      # for same-day (entry ~10:20 AM -> 3:30 PM close) picks, not the swing composite above
+    opening_range: 0.50  # first-hour move/close-position/gap dominates -- most directly relevant to the rest of today
+    mom_1d: 0.20          # yesterday's continuation tendency
+    volume_confirmation: 0.15  # real participation, not a thin-volume spike
+    sentiment: 0.07        # fresh news can still move a stock same-day, but weighted lightly
+    sentiment_trend: 0.08  # live/breaking news shifting right now matters more intraday than its static level
+  top_n: 30   # saved/scored depth; dashboard lets you view any slice from 5-30 via ?n=
+  min_price: 20          # skip illiquid penny stocks below this price (INR)
+  max_price: 2000         # skip stocks above this price (INR)
+  min_avg_volume: 50000  # skip illiquid names below this 20-day avg volume
+  min_avg_volume_intraday: 300000  # stricter floor for the pure-indicator intraday ranking (signals/chart_indicators.py)
+                                    # -- the general 50000 bar above is loose enough to let thin, choppy names through
+                                    # as false "bullish intraday setup" reads; this is checked before even fetching
+                                    # 5-min bars for a symbol, not just at display time
+  buy_threshold: 0.15            # swing composite score above this -> BUY signal
+  sell_threshold: -0.15          # swing composite score below this -> SELL signal
+  intraday_buy_threshold: 0.35   # intraday score above this -> BUY (intraday scores run higher, see intraday_weights)
+  intraday_sell_threshold: -0.35 # intraday score below this -> SELL (bearish first-hour pattern)
+
+kite:
+  enabled: false          # login+2FA+quotes verified working 2026-08-04, but Kite's historical-data
+                           # rate limit (~3 req/sec) makes full-2080-ticker scans take 30+ min per
+                           # pass -- incompatible with the 15-min cron. Good for small/targeted
+                           # lookups (see data/kite_auth.py get_daily_access_token + KiteConnectPriceSource),
+                           # not for the bulk daily pipeline, which stays on yfinance's bulk-download.
+  api_key_env: "KITE_API_KEY"
+  api_secret_env: "KITE_API_SECRET"
+  user_id_env: "KITE_USER_ID"
+  password_env: "KITE_PASSWORD"
+  totp_secret_env: "KITE_TOTP_SECRET"
+  redirect_url: "https://127.0.0.1"
+  token_cache_path: "data_cache/kite_token.json"
+
+backtest:
+  lookback_months: 60  # 5 years -- technical/momentum features scale fine this far back via yfinance;
+                        # GDELT sentiment and bulk/block deal history stay limited to their own retention windows regardless
+  benchmark_ticker: "^CRSLDX"   # NIFTY 500 index on Yahoo Finance
+  forward_days: [1, 5]
+  universe_limit: 200   # backtest is computed over the top-N most liquid names for tractability;
+                         # the live daily run still scores the full NSE universe
+
+ml:
+  enabled: false  # disabled -- daily pipeline runs on the rule-based composite alone
+  model_path: "data_cache/ml_model.joblib"
+  label: "fwd_5d_return"
+  min_training_rows: 500
+  blend_weight: 0.3   # final_score = (1-w)*rule_composite + w*ml_score; layered on top, not a replacement
+
+output:
+  dir: "output"
+
+portfolio:
+  loss_alert_threshold_pct: -5.0   # email alert when a holding is down this much or more (per user, per holding, once/day)
+
+scalp:
+  enabled: true
+  window_minutes: 10      # rolling window ending "now", not anchored to market open -- refreshes every cron run
+  max_price: 200           # "small priced" stocks only
+  min_move_rs: 1.0         # minimum absolute rupee move (observed or volatility-projected) to flag
+  min_volume_ratio: 1.5    # real participation required, not a thin/noisy tick
+  top_n: 20
+
+futures:
+  oi_weight: 0.4          # blend of technical score vs OI-buildup classification
+  buy_threshold: 0.2
+  sell_threshold: -0.2
+
+momentum_shift:
+  enabled: true
+  shift_threshold_pct: 0.15  # min change (percentage points) between consecutive 5-min bars to call it a real shift, not noise
+  min_volume_ratio: 1.2
+  top_n: 20
+  max_price: null            # no price cap by default -- shift can be interesting at any price level

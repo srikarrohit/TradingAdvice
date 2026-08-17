@@ -1,0 +1,15 @@
+pandas>=2.0
+numpy>=1.24
+scipy>=1.10
+yfinance>=0.2.40
+feedparser>=6.0
+requests>=2.31
+PyYAML>=6.0
+scikit-learn>=1.3
+statsmodels>=0.14
+joblib>=1.3
+matplotlib>=3.7
+pyotp>=2.9
+python-dateutil>=2.8
+kiteconnect>=4.2
+flask>=3.0

@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 18px; font-size: 14px; }
+  .flow .step { background: #1b1f2a; border: 1px solid #2c3140; border-radius: 6px; padding: 6px 12px; color: #e6e6e6; }
+  .flow .arrow { color: #5b6272; font-size: 16px; }
+  .flow .step.result { border-color: #4caf50; color: #4caf50; font-weight: 700; }
+  .flow .step.result.warn { border-color: #d4a72c; color: #d4a72c; }
+  .story h3 { margin-bottom: 4px; }
+  .story p.sub { color: #9aa0a6; margin-top: 0; font-size: 13px; }
+  .story { margin-bottom: 34px; }
+  .note { font-size: 13px; color: #9aa0a6; border-left: 3px solid #2c3140; padding: 6px 12px; margin-top: 10px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 30px; font-size: 13px; }
+  .toc a { color: #8ab4f8; text-decoration: none; }
+</style>
+
+<h2>How it works</h2>
+<p class="sub" style="color:#9aa0a6;">Plain-English walk-through of every table on this dashboard — what feeds into it, and what the verdict at the end actually means. No formulas here; see the chart page's checklists for the exact numbers behind any single call.</p>
+
+<div class="toc">
+  <a href="#when">When To Trade</a>
+  <a href="#composite">Today's Picks</a>
+  <a href="#breakouts">Confirmed Breakouts</a>
+  <a href="#pressure">Market Pressure Score</a>
+  <a href="#indicators">Indicator Signals (swing/intraday)</a>
+  <a href="#herd">Herd Mentality</a>
+  <a href="#portfolio">Portfolio Builder</a>
+  <a href="#backtest">Backtest</a>
+</div>
+
+<div class="story" id="when">
+  <h3>When to trade</h3>
+  <p class="sub">The intraday signals (Confirmed Breakouts, Market Pressure, Intraday Report) only exist during market hours, and only after enough of the session has actually happened.</p>
+  <div class="flow">
+    <div class="step">09:15 — market opens, no signal yet</div><div class="arrow">→</div>
+    <div class="step">09:15–10:30 — warm-up, system needs 15 closed 5-min bars before it can compute anything</div><div class="arrow">→</div>
+    <div class="step result">~10:30 — first possible signal of the day</div><div class="arrow">→</div>
+    <div class="step">11:00–13:00 — usable, but weaker in backtest so far</div><div class="arrow">→</div>
+    <div class="step result">13:00–15:00 — best-performing entry window in backtest so far</div><div class="arrow">→</div>
+    <div class="step">15:15+ — avoid new entries, not enough session left to reach target</div><div class="arrow">→</div>
+    <div class="step result warn">15:30 — square off everything, no overnight intraday carry</div>
+  </div>
+  <p class="note"><strong>Why 10:30, not 09:15:</strong> every check (RVOL, 15-min structure, ADX/DI) needs a real sample of today's bars to mean anything — evaluating them on the first few minutes after open is just noise. The system structurally can't produce a Confirmed Breakout signal before roughly 15 closed 5-minute bars have happened, i.e. ~75 minutes after the 09:15 open.</p>
+  <p class="note"><strong>Why 13:00–15:00 specifically:</strong> in the first real backtest (70 trades, 2026-08-16), entries in this window averaged +0.2R vs -0.15R for 11:00–13:00 entries. Small sample, not a hard rule yet — but a real, measured pattern, not a guess, and worth weighting toward until a bigger sample says otherwise. Full breakdown by hour is in the backtest report file (backtest/breakout_trades.csv, re-run weekly).</p>
+  <p class="note"><strong>Why not after 15:15:</strong> Confirmed Breakouts targets are sized at 1.5x the trade's own risk — reaching that from a fresh entry needs room to run. A signal that fires in the last 15 minutes of the session has almost no time to get there before the forced 15:30 square-off, so it's disproportionately likely to just sit until close.</p>
+  <p class="note">Swing signals (Today's Picks composite, Portfolio Builder's "Composite BUY" positions) aren't tied to time-of-day the same way — they're multi-day holds, so the entry window is looser, but the exit discipline (target/stop/sell-triggers on the stock's chart page) still applies every day you hold.</p>
+</div>
+
+<div class="story" id="composite">
+  <h3>Today's Picks — the composite score</h3>
+  <p class="sub">The home page's main ranking. Multi-day, swing-oriented — not built for a same-day round trip.</p>
+  <div class="flow">
+    <div class="step">Technical trend (momentum + RSI + volume spike)</div><div class="arrow">→</div>
+    <div class="step">News sentiment (today)</div><div class="arrow">→</div>
+    <div class="step">Sentiment trend (better/worse than the last few days)</div><div class="arrow">→</div>
+    <div class="step">Bulk/block deal flow</div><div class="arrow">→</div>
+    <div class="step">FII/DII tilt</div><div class="arrow">→</div>
+    <div class="step">Opening range confirmation</div><div class="arrow">→</div>
+    <div class="step result">BUY / HOLD / SELL</div>
+  </div>
+  <p class="note">Each ingredient is weighted (opening range carries the most weight — it's the most direct evidence of what's actually happening today) and blended into one score between -1 and +1. This is a <em>composite lean</em>, not a trade trigger — it doesn't tell you when to actually enter.</p>
+</div>
+
+<div class="story" id="breakouts">
+  <h3>Confirmed Breakouts</h3>
+  <p class="sub">The strictest, most actionable list on the dashboard — the only one that outputs an actual entry/target/stop.</p>
+  <div class="flow">
+    <div class="step">Price closes above resistance (not a wick)</div><div class="arrow">→</div>
+    <div class="step">Volume confirms (RVOL ≥1.5x vs same time-of-day slot)</div><div class="arrow">→</div>
+    <div class="step">Short-term trend agrees (price above VWAP + EMA12>EMA26)</div><div class="arrow">→</div>
+    <div class="step">Immediate momentum (higher-high/higher-low, ~20 min)</div><div class="arrow">→</div>
+    <div class="step">15-min structure confirms (same check, sturdier timeframe)</div><div class="arrow">→</div>
+    <div class="step">Strong candle body</div><div class="arrow">→</div>
+    <div class="step">ADX≥20 with +DI>-DI (real trending strength)</div><div class="arrow">→</div>
+    <div class="step">Daily trend not bearish</div><div class="arrow">→</div>
+    <div class="step result">STRONG BUY</div>
+  </div>
+  <p class="note">If everything above lines up <em>except</em> the daily chart is actually in a downtrend, it does NOT become a STRONG BUY. It's treated as a different, higher-risk trade: a <strong>REVERSAL BUY</strong> only if every single confirmation still passes AND volume is very strong (RVOL ≥2.0) — otherwise it's rejected outright as a <strong>COUNTER-TREND BOUNCE</strong> and left off this list and out of the Portfolio Builder entirely. This distinction exists because a stock that's down hard for a week can throw a one-bar bounce off a tiny intraday level that looks identical to a real breakout unless you check the bigger picture first.</p>
+  <p class="note">Two more rejections: <strong>DON'T CHASE</strong> — the prior bar spiked and is already fading (classic absorption). <strong>TOO EXTENDED</strong> — price is already stretched more than 2.5x its normal bar-to-bar range (ATR) above VWAP; wait for a pullback instead of buying the top of the move.</p>
+  <p class="note">Every check here runs only on a fully CLOSED 5-minute candle — never a live, in-progress price. A wick that briefly pokes above resistance and falls back never counts.</p>
+</div>
+
+<div class="story" id="pressure">
+  <h3>Market Pressure Score (0–100)</h3>
+  <p class="sub">A softer, earlier read than Confirmed Breakouts — "how much is the crowd piling in right now," not "has it fully broken out yet."</p>
+  <div class="flow">
+    <div class="step">Momentum</div><div class="arrow">→</div>
+    <div class="step">Relative volume (time-of-day)</div><div class="arrow">→</div>
+    <div class="step">Distance to breakout level</div><div class="arrow">→</div>
+    <div class="step">Real order-book buy/sell %</div><div class="arrow">→</div>
+    <div class="step">Position vs VWAP</div><div class="arrow">→</div>
+    <div class="step">News sentiment</div><div class="arrow">→</div>
+    <div class="step result">0–100 composite (Strong Bullish → Strong Bearish)</div>
+  </div>
+  <p class="note">A high Pressure score can mean real accumulation building toward a breakout — or a spike that's about to reverse (absorption). It's a rank, not a buy signal on its own; Confirmed Breakouts is the stricter downstream filter.</p>
+  <p class="note"><strong>Backtested at full NSE-universe scale (443,747 samples, ~1,700 stocks after the price-band filter, see <a href="/backtest/pressure">/backtest/pressure</a>):</strong> a smaller first pass (13,033 samples, 40 liquid names) found ~zero correlation. At full scale the correlation is small but clearly NEGATIVE (-0.028 at 60min) — and the bucket breakdown is monotonically inverted from what the label implies: "Strong bearish" (&lt;30) averaged -0.002% over the next 60 minutes, worsening steadily to "Strong bullish" (80+) at -0.223%. Higher scores had WORSE forward returns, not better. Likely read: a "Strong bullish pressure" reading looks more like short-term exhaustion than genuine continuation. Despite this, the score has NOT been flipped into a contrarian trigger anywhere in this app — that's a deliberately conservative choice, not an oversight. Treat it as a read of current conditions with a real, measured (if inverted) relationship to what happens next, not a forecast to act on directly.</p>
+</div>
+
+<div class="story" id="indicators">
+  <h3>Indicator Signals — swing &amp; intraday tables</h3>
+  <p class="sub">The bull-vs-bear checklist tally, split by timeframe.</p>
+  <div class="flow">
+    <div class="step">SMA/EMA trend</div><div class="arrow">→</div>
+    <div class="step">MACD</div><div class="arrow">→</div>
+    <div class="step">RSI</div><div class="arrow">→</div>
+    <div class="step">Bollinger position</div><div class="arrow">→</div>
+    <div class="step">Stochastic</div><div class="arrow">→</div>
+    <div class="step">ADX/DI</div><div class="arrow">→</div>
+    <div class="step">Volume vs average</div><div class="arrow">→</div>
+    <div class="step result">score → Bullish / Neutral / Bearish label</div>
+  </div>
+  <p class="note"><strong>Swing</strong> runs on daily bars — meant for a multi-day hold. <strong>Intraday</strong> runs on the same day's real 5-min bars only, with a stricter liquidity floor, so it reflects what's actually happening in today's session rather than a stale daily read repainted as "intraday."</p>
+</div>
+
+<div class="story" id="herd">
+  <h3>Herd Mentality</h3>
+  <p class="sub">Zooms out from "today's picks" to the whole scored universe — where is the crowd actually piling in or out, right now.</p>
+  <div class="flow">
+    <div class="step">Full-universe breadth (BUY vs SELL vs HOLD counts)</div><div class="arrow">→</div>
+    <div class="step">FII/DII net tilt</div><div class="arrow">→</div>
+    <div class="step">Order-book buy/sell pressure leaders</div><div class="arrow">→</div>
+    <div class="step">Bulk/block deal leaders</div><div class="arrow">→</div>
+    <div class="step">Today's biggest movers</div><div class="arrow">→</div>
+    <div class="step result">Market pulse snapshot</div>
+  </div>
+  <p class="note">Useful for context ("is the whole market risk-on today, or is this stock moving alone against the grain") more than as a source of individual trade ideas.</p>
+</div>
+
+<div class="story" id="portfolio">
+  <h3>Portfolio Builder</h3>
+  <p class="sub">Turns the signal lists above into an actual position-sized allocation for a given amount of capital — not equal-weighted.</p>
+  <div class="flow">
+    <div class="step">Confirmed Breakouts</div><div class="arrow">→</div>
+    <div class="step">(fallback) Market Pressure top names</div><div class="arrow">→</div>
+    <div class="step">(fallback) Composite picks</div><div class="arrow">→</div>
+    <div class="step">Risk budget per trade (1% of capital by default)</div><div class="arrow">→</div>
+    <div class="step">Position size = risk budget ÷ (entry − stop)</div><div class="arrow">→</div>
+    <div class="step">Capped per-stock (25%) and diversified across names</div><div class="arrow">→</div>
+    <div class="step result">Share quantities + ₹ allocation per stock</div>
+  </div>
+  <p class="note">Sizing is driven by how far each stock's own stop-loss is from its entry, not by splitting capital evenly — a stock with a tight, close stop gets a bigger position than one with a wide stop, for the same amount of risk taken per trade.</p>
+</div>
+
+<div class="story" id="backtest">
+  <h3>Backtest</h3>
+  <p class="sub">Did any of this actually make money on real historical data — not a hunch, a walk-forward simulation.</p>
+  <div class="flow">
+    <div class="step">Historical bars (daily for composite; 5-min for breakouts)</div><div class="arrow">→</div>
+    <div class="step">Same scoring logic re-run bar-by-bar, no lookahead</div><div class="arrow">→</div>
+    <div class="step">Simulated entry/target/stop per signal</div><div class="arrow">→</div>
+    <div class="step result">Win rate, profit factor, expectancy — measured, not assumed</div>
+  </div>
+  <p class="note">Three separate backtests: <a href="/backtest">/backtest</a> simulates the daily composite score's forward 1/5-day returns. <a href="/backtest/intraday">/backtest/intraday</a> simulates the Confirmed Breakouts signal bar-by-bar as actual trades (it's a trade trigger). <a href="/backtest/pressure">/backtest/pressure</a> checks whether Market Pressure Score (not a trade trigger, a ranking) actually correlates with better forward returns. All three run on yfinance's ~60-day 5-min history limit, so they're real but short samples — treat the numbers as an early read, not a long-run guarantee. The two intraday ones re-run automatically every Saturday morning (cron) so the samples grow over time; re-run any manually with <code>python -m backtest.backtest</code> / <code>python -m backtest.intraday_backtest</code> / <code>python -m backtest.pressure_backtest</code> whenever thresholds change.</p>
+  <p class="note"><strong>Full-NSE-universe result (2026-08-16, 210 trades, ~1,700 stocks scanned after the price-band filter):</strong> the first small-sample run (70 trades, only the 40 most liquid names) looked gross-positive (+0.017R/trade). At true full-market scale — a much more representative test — <strong>it's gross-negative too: 42.9% win rate, profit factor 0.97, expectancy -0.015R/trade, and net of realistic costs (0.15% round-trip) profit factor 0.69, expectancy -0.163R/trade.</strong> The earlier positive-looking number was partly an artifact of testing only the cleanest-trading, most liquid names. See <a href="/backtest/intraday">/backtest/intraday</a> for the full breakdown, gross vs net, by signal version. Structural finding that held up at scale: ~43% of trades still never hit target or stop and were forced to an end-of-day exit. The 13:00–15:00 entry-window pattern is still visible but small-sample per bucket — not hard-coded into the live logic.</p>
+  <p class="note"><strong>Target-multiplier sensitivity (backtest/target_sensitivity.py):</strong> re-ran the same 70 signals with a 1.0R, 1.25R, and partial-exit (50% at 1R, rest to breakeven) target instead of the live 1.5R. Result: every variant remained net-negative after costs, all within noise of each other (-0.14 to -0.15R). Tightening the target does NOT fix the underlying problem — the edge itself isn't yet big enough, not the exit rule. The production target stays at 1.5R; changing it on this evidence would be fitting noise, not a real improvement.</p>
+  <p class="note"><strong>New in this pass, per direct review feedback:</strong> a minimum reward:risk check (won't buy a breakout that sits directly under another daily resistance level — the review's "buying underneath overhead resistance" concern) was added as check #8, and a separate, experimental <strong>breakout-retest</strong> setup (buy the pullback to a broken level instead of the initial breakout bar) is now shown on the chart page — clearly marked NOT YET BACKTESTED. Market Pressure Score's fallback role in Portfolio Builder was removed entirely, since its own backtest showed no predictive power.</p>
+</div>
+{% endblock %}

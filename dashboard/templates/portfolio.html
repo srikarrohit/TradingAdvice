@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>Your portfolio ({{ username }})</h2>
+
+  <div class="card" style="padding:16px;">
+    <strong>Loss-alert email</strong>
+    <p style="color:#9aa0a6; font-size:13px;">Get an email when a holding is down 5%+ from your buy price (checked every 15 min during market hours, once per holding per day).</p>
+    <form method="post" action="/portfolio/email" style="display:flex; gap:8px; margin-top:8px;">
+      <input type="email" name="email" value="{{ email }}" placeholder="you@example.com" required
+             style="flex:1; padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6;">
+      <button type="submit" style="padding:8px 20px; background:#8ab4f8; color:#0f1115; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Save</button>
+    </form>
+  </div>
+
+  <div class="card" style="padding:16px;">
+    <strong>Add a holding</strong>
+    <form method="post" action="/portfolio/add" style="display:flex; gap:8px; margin-top:8px;">
+      <input type="text" name="symbol" placeholder="Symbol (e.g. TCS)" required
+             style="flex:1; padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6;">
+      <input type="number" step="any" name="quantity" placeholder="Quantity" required
+             style="flex:1; padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6;">
+      <input type="number" step="any" name="buy_price" placeholder="Buy price (₹)" required
+             style="flex:1; padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6;">
+      <button type="submit" style="padding:8px 20px; background:#8ab4f8; color:#0f1115; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Add</button>
+    </form>
+  </div>
+
+  {% if not holdings %}
+  <div class="card">No holdings yet — add one above.</div>
+  {% else %}
+  <div class="card">
+    <table>
+      <tr><th>Symbol</th><th>Qty</th><th>Buy price</th><th>Current price</th><th>P&amp;L %</th><th>P&amp;L (₹)</th><th>Buy date</th><th></th></tr>
+      {% for h in holdings %}
+      <tr>
+        <td><a href="/chart/{{ h.symbol }}">{{ h.symbol }}</a></td>
+        <td>{{ h.quantity }}</td>
+        <td>₹{{ '%.2f'|format(h.buy_price) }}</td>
+        <td>{% if h.current_price %}₹{{ '%.2f'|format(h.current_price) }}{% else %}—{% endif %}</td>
+        <td class="{{ 'pos' if h.pnl_pct and h.pnl_pct > 0 else 'neg' }}">{% if h.pnl_pct %}{{ '%.2f'|format(h.pnl_pct) }}%{% else %}—{% endif %}</td>
+        <td class="{{ 'pos' if h.pnl_abs and h.pnl_abs > 0 else 'neg' }}">{% if h.pnl_abs %}₹{{ '%.2f'|format(h.pnl_abs) }}{% else %}—{% endif %}</td>
+        <td>{{ h.buy_date }}</td>
+        <td>
+          <form method="post" action="/portfolio/remove" style="display:inline;">
+            <input type="hidden" name="symbol" value="{{ h.symbol }}">
+            <button type="submit" style="background:none; border:none; color:#f44336; cursor:pointer;">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+{% endblock %}

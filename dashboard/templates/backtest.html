@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+{% if not has_data %}
+  <div class="card">No backtest results yet — run <code>python -m backtest.backtest</code> first.</div>
+{% else %}
+  <h2>Backtest: top-N portfolio, 5-day forward return</h2>
+  <div class="card metrics">
+    <div class="metric"><div class="label">Trading days simulated</div><div class="value">{{ metrics.trading_days }}</div></div>
+    <div class="metric"><div class="label">Hit rate</div><div class="value">{{ '%.1f'|format(metrics.hit_rate * 100) }}%</div></div>
+    <div class="metric"><div class="label">Avg daily return</div><div class="value">{{ '%.2f'|format(metrics.avg_return * 100) }}%</div></div>
+    <div class="metric"><div class="label">Cumulative return</div><div class="value {{ 'pos' if metrics.final_return > 0 else 'neg' }}">{{ '%.1f'|format(metrics.final_return * 100) }}%</div></div>
+  </div>
+  <div class="card">
+    <div id="chart" style="height:420px;"></div>
+  </div>
+  <script>
+    const d = {{ chart_json | safe }};
+    Plotly.newPlot('chart', [
+      {x: d.dates, y: d.cum_return, type: 'scatter', mode: 'lines', line: {color: '#8ab4f8'}, name: 'Cumulative return'}
+    ], {
+      paper_bgcolor: '#161922', plot_bgcolor: '#161922', font: {color: '#e6e6e6'},
+      margin: {t: 20}, yaxis: {tickformat: '.1%'}
+    }, {responsive: true});
+  </script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,258 @@
+{
+  "A_1.0R": {
+    "trades": 70,
+    "win_rate": 0.471,
+    "avg_r_multiple": 0.029,
+    "profit_factor": 1.083,
+    "net_avg_r_multiple": -0.136,
+    "eod_close_pct": 0.4,
+    "by_entry_time": [
+      {
+        "window": "11:00-11:30",
+        "trades": 6,
+        "avg_r_multiple": 0.0,
+        "win_rate": 0.5
+      },
+      {
+        "window": "11:30-12:00",
+        "trades": 15,
+        "avg_r_multiple": -0.244,
+        "win_rate": 0.333
+      },
+      {
+        "window": "12:00-12:30",
+        "trades": 13,
+        "avg_r_multiple": 0.047,
+        "win_rate": 0.615
+      },
+      {
+        "window": "12:30-13:00",
+        "trades": 4,
+        "avg_r_multiple": 0.138,
+        "win_rate": 0.5
+      },
+      {
+        "window": "13:00-13:30",
+        "trades": 8,
+        "avg_r_multiple": 0.473,
+        "win_rate": 0.625
+      },
+      {
+        "window": "13:30-14:00",
+        "trades": 8,
+        "avg_r_multiple": -0.088,
+        "win_rate": 0.375
+      },
+      {
+        "window": "14:00-14:30",
+        "trades": 2,
+        "avg_r_multiple": 0.0,
+        "win_rate": 0.5
+      },
+      {
+        "window": "14:30-15:00",
+        "trades": 8,
+        "avg_r_multiple": 0.052,
+        "win_rate": 0.5
+      },
+      {
+        "window": "15:00-15:30",
+        "trades": 6,
+        "avg_r_multiple": 0.172,
+        "win_rate": 0.333
+      }
+    ]
+  },
+  "B_1.25R": {
+    "trades": 70,
+    "win_rate": 0.443,
+    "avg_r_multiple": 0.014,
+    "profit_factor": 1.038,
+    "net_avg_r_multiple": -0.151,
+    "eod_close_pct": 0.5,
+    "by_entry_time": [
+      {
+        "window": "11:00-11:30",
+        "trades": 6,
+        "avg_r_multiple": 0.125,
+        "win_rate": 0.5
+      },
+      {
+        "window": "11:30-12:00",
+        "trades": 15,
+        "avg_r_multiple": -0.31,
+        "win_rate": 0.333
+      },
+      {
+        "window": "12:00-12:30",
+        "trades": 13,
+        "avg_r_multiple": -0.105,
+        "win_rate": 0.538
+      },
+      {
+        "window": "12:30-13:00",
+        "trades": 4,
+        "avg_r_multiple": 0.263,
+        "win_rate": 0.5
+      },
+      {
+        "window": "13:00-13:30",
+        "trades": 8,
+        "avg_r_multiple": 0.441,
+        "win_rate": 0.5
+      },
+      {
+        "window": "13:30-14:00",
+        "trades": 8,
+        "avg_r_multiple": -0.025,
+        "win_rate": 0.375
+      },
+      {
+        "window": "14:00-14:30",
+        "trades": 2,
+        "avg_r_multiple": -0.05,
+        "win_rate": 0.5
+      },
+      {
+        "window": "14:30-15:00",
+        "trades": 8,
+        "avg_r_multiple": 0.084,
+        "win_rate": 0.5
+      },
+      {
+        "window": "15:00-15:30",
+        "trades": 6,
+        "avg_r_multiple": 0.214,
+        "win_rate": 0.333
+      }
+    ]
+  },
+  "C_1.5R": {
+    "trades": 70,
+    "win_rate": 0.429,
+    "avg_r_multiple": 0.017,
+    "profit_factor": 1.045,
+    "net_avg_r_multiple": -0.148,
+    "eod_close_pct": 0.529,
+    "by_entry_time": [
+      {
+        "window": "11:00-11:30",
+        "trades": 6,
+        "avg_r_multiple": 0.098,
+        "win_rate": 0.5
+      },
+      {
+        "window": "11:30-12:00",
+        "trades": 15,
+        "avg_r_multiple": -0.293,
+        "win_rate": 0.333
+      },
+      {
+        "window": "12:00-12:30",
+        "trades": 13,
+        "avg_r_multiple": -0.259,
+        "win_rate": 0.462
+      },
+      {
+        "window": "12:30-13:00",
+        "trades": 4,
+        "avg_r_multiple": 0.388,
+        "win_rate": 0.5
+      },
+      {
+        "window": "13:00-13:30",
+        "trades": 8,
+        "avg_r_multiple": 0.566,
+        "win_rate": 0.5
+      },
+      {
+        "window": "13:30-14:00",
+        "trades": 8,
+        "avg_r_multiple": 0.037,
+        "win_rate": 0.375
+      },
+      {
+        "window": "14:00-14:30",
+        "trades": 2,
+        "avg_r_multiple": -0.05,
+        "win_rate": 0.5
+      },
+      {
+        "window": "14:30-15:00",
+        "trades": 8,
+        "avg_r_multiple": 0.115,
+        "win_rate": 0.5
+      },
+      {
+        "window": "15:00-15:30",
+        "trades": 6,
+        "avg_r_multiple": 0.193,
+        "win_rate": 0.333
+      }
+    ]
+  },
+  "D_partial_1R_then_BE": {
+    "trades": 70,
+    "win_rate": 0.471,
+    "avg_r_multiple": 0.025,
+    "profit_factor": 1.071,
+    "net_avg_r_multiple": -0.141,
+    "eod_close_pct": 0.614,
+    "by_entry_time": [
+      {
+        "window": "11:00-11:30",
+        "trades": 6,
+        "avg_r_multiple": 0.169,
+        "win_rate": 0.5
+      },
+      {
+        "window": "11:30-12:00",
+        "trades": 15,
+        "avg_r_multiple": -0.308,
+        "win_rate": 0.333
+      },
+      {
+        "window": "12:00-12:30",
+        "trades": 13,
+        "avg_r_multiple": -0.107,
+        "win_rate": 0.615
+      },
+      {
+        "window": "12:30-13:00",
+        "trades": 4,
+        "avg_r_multiple": 0.466,
+        "win_rate": 0.5
+      },
+      {
+        "window": "13:00-13:30",
+        "trades": 8,
+        "avg_r_multiple": 0.433,
+        "win_rate": 0.625
+      },
+      {
+        "window": "13:30-14:00",
+        "trades": 8,
+        "avg_r_multiple": -0.046,
+        "win_rate": 0.375
+      },
+      {
+        "window": "14:00-14:30",
+        "trades": 2,
+        "avg_r_multiple": -0.025,
+        "win_rate": 0.5
+      },
+      {
+        "window": "14:30-15:00",
+        "trades": 8,
+        "avg_r_multiple": 0.091,
+        "win_rate": 0.5
+      },
+      {
+        "window": "15:00-15:30",
+        "trades": 6,
+        "avg_r_multiple": 0.183,
+        "win_rate": 0.333
+      }
+    ]
+  }
+}

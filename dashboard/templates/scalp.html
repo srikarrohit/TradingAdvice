@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set auto_refresh_seconds = 30 %}
+{% block content %}
+  <h2>⚠️ Experimental scalp signal</h2>
+  <div class="card" style="border-color:#f44336; padding:16px;">
+    <strong style="color:#f44336;">High risk — read before using.</strong>
+    <p style="color:#9aa0a6; font-size:13px; margin-top:8px;">
+      This scans low-priced stocks (₹{{ 200 }} and under) for at least a ₹1 move in a short rolling window
+      (last ~10 minutes of trading, refreshed every 15 minutes throughout the day — not just at market open).
+      It is fundamentally noisier and riskier than the swing/intraday tables:
+    </p>
+    <ul style="color:#9aa0a6; font-size:13px; margin-top:4px;">
+      <li>Low-priced NSE stocks are more prone to thin liquidity and manipulated pump patterns than the broader universe.</li>
+      <li>A ~10-minute window is much noisier than the hour-long signal used elsewhere, which itself shows weak backtest edge.</li>
+      <li>No slippage or position-sizing protection — buying real size in a thin stock can move the price against you enough to erase a ₹1 target on its own.</li>
+    </ul>
+  </div>
+
+  {% if not has_data %}
+  <div class="card">No scalp candidates in the current scan (or today's run hasn't happened yet).</div>
+  {% else %}
+  <h3>{{ run_date }}</h3>
+  <div class="card">
+    <table>
+      <tr>
+        <th>Rank</th><th>Symbol</th><th>Signal</th><th>Price (window open)</th><th>Current</th>
+        <th>Move (₹)</th><th>Potential (₹)</th><th>Vol ratio</th>
+      </tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.rank }}</td><td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td><span class="badge {{ 'badge-buy' if r.volume_confirmed else 'badge-hold' }}">{{ r.signal }}</span></td>
+        <td>₹{{ '%.2f'|format(r.price) }}</td>
+        <td>₹{{ '%.2f'|format(r.current_price) }}</td>
+        <td class="pos">₹{{ '%.2f'|format(r.move_rs) }}</td>
+        <td class="pos">₹{{ '%.2f'|format(r.potential_move_rs) }}</td>
+        <td>{{ '%.2f'|format(r.volume_ratio) }}x</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+{% endblock %}

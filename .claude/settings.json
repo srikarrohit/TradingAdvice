@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ssh -i 'c:/Users/Srikar/OneDrive/Documents/Trade Market/Tradingserver.pem' ec2-user@18.61.57.195 ' *)",
+      "Bash(./venv/Scripts/python.exe -c ' *)",
+      "Bash(DASHBOARD_PASSWORD=test ./venv/Scripts/python.exe -c ' *)",
+      "Bash(scp -i Tradingserver.pem dashboard/templates/index.html dashboard/templates/chart.html ec2-user@18.61.57.195:/home/ec2-user/trade-market/dashboard/templates/)"
+    ]
+  }
+}

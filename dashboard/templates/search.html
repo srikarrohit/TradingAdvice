@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>Search a stock</h2>
+  <div class="card" style="padding:16px;">
+    <form method="get" action="/search" style="display:flex; gap:8px;">
+      <input type="text" name="symbol" value="{{ query }}" placeholder="e.g. TCS, RELIANCE, INFY"
+             style="flex:1; padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6; font-size:14px;" autofocus>
+      <button type="submit" style="padding:8px 20px; background:#8ab4f8; color:#0f1115; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Search</button>
+    </form>
+  </div>
+
+  {% if not_found %}
+  <div class="card">
+    No data for <strong>{{ query }}</strong> in today's scored universe. It may have been excluded by the
+    price filter (₹20-₹2000) or the liquidity filter, or today's run hasn't happened yet.
+  </div>
+  {% endif %}
+
+  {% if result %}
+  <div class="card">
+    <h3><a href="/chart/{{ result.symbol }}">{{ result.symbol }}</a> — swing signal <span class="badge badge-{{ result.signal|lower }}">{{ result.signal }}</span></h3>
+    <div class="metrics">
+      <div class="metric"><div class="label">Price</div><div class="value">₹{{ '%.2f'|format(result.last_price) }}</div></div>
+      <div class="metric"><div class="label">Composite score</div><div class="value {{ 'pos' if result.composite_score > 0 else 'neg' }}">{{ '%.3f'|format(result.composite_score) }}</div></div>
+      <div class="metric"><div class="label">Rank (of scored universe)</div><div class="value">#{{ result.rank }}</div></div>
+      {% if result.target_price %}
+      <div class="metric"><div class="label">Target (5d)</div><div class="value pos">₹{{ '%.2f'|format(result.target_price) }}</div></div>
+      <div class="metric"><div class="label">Stop-loss</div><div class="value neg">₹{{ '%.2f'|format(result.stop_loss_price) }}</div></div>
+      {% endif %}
+      {% if result.buy_pct %}
+      <div class="metric"><div class="label">Buy %</div><div class="value pos">{{ '%.1f'|format(result.buy_pct) }}%</div></div>
+      <div class="metric"><div class="label">Sell %</div><div class="value neg">{{ '%.1f'|format(result.sell_pct) }}%</div></div>
+      {% endif %}
+    </div>
+    <table style="margin-top:16px;">
+      <tr><th>Technical</th><th>Sentiment</th><th>Bulk/Block</th><th>FII/DII</th><th>Opening Range</th><th>Mom 5d</th><th>Mom 20d</th><th>RSI</th><th>Articles</th></tr>
+      <tr>
+        <td>{{ '%.3f'|format(result.technical_score) }}</td>
+        <td>{{ '%.3f'|format(result.sentiment_score) }}</td>
+        <td>{{ '%.3f'|format(result.bulk_block_score) }}</td>
+        <td>{{ '%.3f'|format(result.fii_dii_tilt) }}</td>
+        <td>{{ '%.3f'|format(result.opening_range_score) }}</td>
+        <td class="{{ 'pos' if result.mom_5d > 0 else 'neg' }}">{{ '%.2f'|format(result.mom_5d * 100) }}%</td>
+        <td class="{{ 'pos' if result.mom_20d > 0 else 'neg' }}">{{ '%.2f'|format(result.mom_20d * 100) }}%</td>
+        <td>{{ '%.0f'|format(result.rsi) }}</td>
+        <td>{{ result.article_count }}</td>
+      </tr>
+    </table>
+    {% if result.headlines %}<p style="color:#9aa0a6; margin-top:12px;">{{ result.headlines }}</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if intraday_result %}
+  <div class="card">
+    <h3><a href="/chart/{{ intraday_result.symbol }}">{{ intraday_result.symbol }}</a> — intraday signal <span class="badge badge-{{ intraday_result.signal|lower }}">{{ intraday_result.signal }}</span></h3>
+    <div class="metrics">
+      <div class="metric"><div class="label">Buy near</div><div class="value">₹{{ '%.2f'|format(intraday_result.last_price) }}</div></div>
+      {% if intraday_result.target_price %}
+      <div class="metric"><div class="label">Target</div><div class="value pos">₹{{ '%.2f'|format(intraday_result.target_price) }}</div></div>
+      <div class="metric"><div class="label">Stop-loss</div><div class="value neg">₹{{ '%.2f'|format(intraday_result.stop_loss_price) }}</div></div>
+      {% endif %}
+      <div class="metric"><div class="label">1st-hour return</div><div class="value {{ 'pos' if intraday_result.intrahour_return_pct > 0 else 'neg' }}">{{ '%.2f'|format(intraday_result.intrahour_return_pct) }}%</div></div>
+      {% if intraday_result.est_eod_return_pct %}
+      <div class="metric"><div class="label">Est. EOD return*</div><div class="value {{ 'pos' if intraday_result.est_eod_return_pct > 0 else 'neg' }}">{{ '%.2f'|format(intraday_result.est_eod_return_pct) }}%</div></div>
+      {% endif %}
+    </div>
+    {% if intraday_result.est_eod_return_pct %}
+    <p style="color:#9aa0a6; font-size:12px; margin-top:8px;">*Heuristic projection (first-hour momentum extrapolated with decay), not a backtested forecast.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+{% endblock %}

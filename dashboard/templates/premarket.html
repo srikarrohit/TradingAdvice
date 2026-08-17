@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set auto_refresh_seconds = 30 %}
+{% block content %}
+  <h2>Pre-market outlook</h2>
+  <div class="card" style="padding:16px;">
+    <p style="color:#9aa0a6; font-size:13px;">
+      Ranked using <strong>live/overnight news</strong> (sentiment level + how it's trending) and the
+      <strong>previous trading day's</strong> technical setup — computed before today's market opens, so there's
+      no first-hour confirmation behind it yet (that's what the main "Today's Picks" page adds once trading starts).
+      This does <strong>not</strong> predict the opening gap itself — pre-market gap prediction is one of the
+      hardest problems in trading, and this system has already shown weak/no edge even with more information
+      available. Treat this as a watchlist for what to look at when the market opens, not a forecast.
+    </p>
+  </div>
+
+  {% if not has_data %}
+  <div class="card">No pre-market data yet — this refreshes between 6:00 AM and 9:14 AM IST on trading days.</div>
+  {% else %}
+  <h3>{{ run_date }}</h3>
+  <div class="card">
+    <table>
+      <tr>
+        <th>Rank</th><th>Symbol</th><th>Signal</th><th>Composite</th><th>Technical (prev. day)</th>
+        <th>Sentiment</th><th>Sentiment trend</th><th>Price (prev. close)</th>
+      </tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.rank }}</td><td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td><span class="badge badge-{{ r.signal|lower }}">{{ r.signal }}</span></td>
+        <td class="{{ 'pos' if r.composite_score > 0 else 'neg' }}">{{ '%.3f'|format(r.composite_score) }}</td>
+        <td>{{ '%.3f'|format(r.technical_score) }}</td>
+        <td>{{ '%.3f'|format(r.sentiment_score) }}</td>
+        <td class="{{ 'pos' if r.sentiment_trend > 0 else 'neg' }}">{{ '%.3f'|format(r.sentiment_trend) }}</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+{% endblock %}
