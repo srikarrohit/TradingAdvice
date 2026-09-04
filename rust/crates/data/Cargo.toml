@@ -1,0 +1,21 @@
+[package]
+name = "data"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+common = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+csv = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+# Kite WebSocket ticker (data/kite_stream.py port) -- reimplements Kite's
+# binary tick-packet protocol, no official Rust SDK exists.
+tokio-tungstenite = "0.24"
+# TOTP for Kite daily login automation (data/kite_auth.py port).
+totp-rs = "5"

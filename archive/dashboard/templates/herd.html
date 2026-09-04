@@ -1,0 +1,531 @@
+{% extends "base.html" %}
+{% set auto_refresh_seconds = 30 %}
+{% block content %}
+{% if not has_data %}
+  <div class="card">No scored data yet — run <code>python run_daily.py</code> first.</div>
+{% else %}
+  <h2>Herd mentality — {{ run_date }}</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    Where the crowd and institutions are actually piling in or out today, across the full scored universe —
+    not just the top picks. Research signal only, not investment advice.
+  </p>
+
+  {% if pulse %}
+  <div class="card">
+    <h3 style="margin-top:0;">Market pulse
+      {% if pulse.buy_volume_pct >= 60 %}<span class="badge badge-buy">Strong buying</span>
+      {% elif pulse.buy_volume_pct >= 55 %}<span class="badge badge-buy">Leaning buying</span>
+      {% elif pulse.buy_volume_pct <= 40 %}<span class="badge badge-sell">Strong selling</span>
+      {% elif pulse.buy_volume_pct <= 45 %}<span class="badge badge-sell">Leaning selling</span>
+      {% else %}<span class="badge badge-hold">Balanced</span>{% endif %}
+      <span style="color:#9aa0a6; font-size:13px; font-weight:400;">— snapshot from {{ pulse.as_of }} IST</span>
+    </h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+      Actual traded volume on the most recent completed 5-minute candle across {{ pulse.n_symbols }} stocks — volume on
+      up-bars counted as buying, down-bars as selling. This market-wide summary refreshes roughly every 5 minutes
+      (each computation cycle itself takes a few minutes to run across the full universe, so the page's 30s
+      auto-refresh will often re-show the same snapshot between cycles — that's expected, not frozen).
+      {% if pulse_live %}The top-10 buy/sell leaderboards below, though, ARE live — see the LIVE badge.{% endif %}
+    </p>
+
+    {% if max_bought or max_sold %}
+    <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
+      {% if max_bought %}
+      <a href="/chart/{{ max_bought.symbol }}" style="flex:1; min-width:220px; text-decoration:none; display:block; background:#1b3a24; border:1px solid #2a5c36; border-radius:8px; padding:14px 16px;">
+        <div style="color:#9aa0a6; font-size:12px;">MAX VOLUME BOUGHT</div>
+        <div style="color:#4caf50; font-size:24px; font-weight:700;">{{ max_bought.symbol }}</div>
+        <div style="color:#e6e6e6; font-size:13px;">{{ '{:,.0f}'.format(max_bought.volume) }} shares · +{{ '%.2f'|format(max_bought.bar_return_pct) }}% this bar · ₹{{ '%.2f'|format(max_bought.price) }}</div>
+        {% if max_bought.signal %}<div style="margin-top:6px;"><span class="badge badge-{{ 'buy' if max_bought.signal_class == 'good' else ('sell' if max_bought.signal_class == 'bad' else 'hold') }}">{{ max_bought.signal }}</span></div>{% endif %}
+      </a>
+      {% endif %}
+      {% if max_sold %}
+      <a href="/chart/{{ max_sold.symbol }}" style="flex:1; min-width:220px; text-decoration:none; display:block; background:#3a1b1b; border:1px solid #5c2a2a; border-radius:8px; padding:14px 16px;">
+        <div style="color:#9aa0a6; font-size:12px;">MAX VOLUME SOLD</div>
+        <div style="color:#f44336; font-size:24px; font-weight:700;">{{ max_sold.symbol }}</div>
+        <div style="color:#e6e6e6; font-size:13px;">{{ '{:,.0f}'.format(max_sold.volume) }} shares · {{ '%.2f'|format(max_sold.bar_return_pct) }}% this bar · ₹{{ '%.2f'|format(max_sold.price) }}</div>
+        {% if max_sold.signal %}<div style="margin-top:6px;"><span class="badge badge-{{ 'buy' if max_sold.signal_class == 'good' else ('sell' if max_sold.signal_class == 'bad' else 'hold') }}">{{ max_sold.signal }}</span></div>{% endif %}
+      </a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="label">Buy volume</div>
+        <div class="value pos">{{ pulse.buy_volume_pct }}% <span style="color:#9aa0a6; font-size:13px; font-weight:400;">({{ '{:,.0f}'.format(pulse.buy_volume) }} shares)</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Sell volume</div>
+        <div class="value neg">{{ pulse.sell_volume_pct }}% <span style="color:#9aa0a6; font-size:13px; font-weight:400;">({{ '{:,.0f}'.format(pulse.sell_volume) }} shares)</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Stocks up / down this bar</div>
+        <div class="value"><span class="pos">{{ pulse.advancers }}</span> / <span class="neg">{{ pulse.decliners }}</span></div>
+      </div>
+    </div>
+
+    {% if pulse.strong_buying_count is not none %}
+    <hr style="border-color:#262a35; margin:16px 0;">
+    <h4 style="margin:0 0 4px; font-size:13px; color:#9aa0a6; font-weight:600;">VOLUME + PRICE READ (this bar)</h4>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:0;">
+      Volume alone isn't a signal — high volume only means something read together with the price move it came with.
+    </p>
+    <div class="metrics">
+      <div class="metric">
+        <div class="label">🟢 Strong buying interest</div>
+        <div class="value pos">{{ pulse.strong_buying_count }}</div>
+      </div>
+      <div class="metric">
+        <div class="label">🔴 Strong selling pressure</div>
+        <div class="value neg">{{ pulse.strong_selling_count }}</div>
+      </div>
+      <div class="metric">
+        <div class="label">🟡 Possible absorption</div>
+        <div class="value warn">{{ pulse.absorption_count }}</div>
+      </div>
+      <div class="metric">
+        <div class="label">⚠️ Weak participation</div>
+        <div class="value warn">{{ pulse.weak_participation_count }}</div>
+      </div>
+    </div>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      High volume + strong move = conviction (buying interest / selling pressure). High volume + price barely moves =
+      absorption — a large opposing order quietly soaking up the flow. Strong move on thin volume = weak participation,
+      an easily-reversed print. "High/low" volume is this stock's rank among all {{ pulse.n_symbols }} stocks fetched this bar.
+    </p>
+    {% endif %}
+  </div>
+
+  {% if sustained_buying or pulse_live %}
+  <div class="card" style="border-color:#2a5c36;">
+    <h3 style="margin-top:0;">
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#0f2818; color:#4caf50; border:1px solid #2a5c36; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700; vertical-align:middle; margin-right:6px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#4caf50; animation: pulse 2s infinite;"></span>LIVE — updates every 2s</span>
+      Sustained buying — not just a single spike
+    </h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-4px;">
+      Among today's top-traded names: which ones have been bought steadily over roughly the last 15 minutes —
+      buying holding up across most of that window AND price net higher over it — instead of one volume burst that's
+      already fading. A single high-volume bar (the leaderboards above) can be a spike about to reverse; this is the
+      narrower, higher-conviction read: buyers appear to be holding, not flipping.
+    </p>
+    <table>
+      <tr><th>Symbol</th><th>Buying held up</th><th>Price change (window)</th><th>Volume (window)</th></tr>
+      <tbody id="sustained-buying-body">
+      {% for r in sustained_buying %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="pos">{{ '%.0f'|format(r.buy_bucket_ratio * 100) }}% of sub-windows</td>
+        <td class="pos">+{{ '%.2f'|format(r.price_change_pct) }}%</td>
+        <td>{{ '{:,.0f}'.format(r.total_volume) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" style="color:#9aa0a6;">No sustained buying right now — watching live.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      Not a backtested signal — pattern-matches what sustained accumulation typically looks like, not a validated
+      predictor of further upside (see /how-it-works for what in this app actually has a measured track record).
+      Research signal only, not investment advice.
+    </p>
+  </div>
+  {% endif %}
+
+  {% if pulse_live %}
+  <a href="/live-spikes" style="text-decoration:none; display:block; margin-bottom:16px;">
+    <div class="card" style="border-color:#5c522a; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div>
+        <span style="display:inline-flex; align-items:center; gap:5px; background:#221f14; color:#d4a72c; border:1px solid #5c522a; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700; vertical-align:middle; margin-right:6px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#d4a72c; animation: pulse 2s infinite;"></span>LIVE — updates every 2s</span>
+        <strong style="color:#e6e6e6;">🔥 Mid-spike right now</strong>
+        <div style="color:#9aa0a6; font-size:12px; margin-top:4px;">Moved to its own page → /live-spikes</div>
+      </div>
+      <span style="color:#d4a72c; font-size:20px;">→</span>
+    </div>
+  </a>
+  {% endif %}
+
+  {% if buy_the_dip or pulse_live %}
+  <div class="card" style="border-color:#2a5c8a;">
+    <h3 style="margin-top:0;">
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#0f1f2e; color:#8ab4f8; border:1px solid #2a5c8a; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700; vertical-align:middle; margin-right:6px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#8ab4f8; animation: pulse 2s infinite;"></span>LIVE — updates every 2s</span>
+      Buy the dip — confirmed bounce off a local low
+    </h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-4px;">
+      Found a real pullback (price fell from a recent local high) within roughly the last 15 minutes, AND price has
+      already started recovering off that low. This confirms a bounce that's happening, it does not predict one
+      before it starts.
+    </p>
+    <table>
+      <tr><th>Symbol</th><th>Pulled back</th><th>Bounced back</th><th>Low</th><th>Current</th></tr>
+      <tbody id="buy-the-dip-body">
+      {% for r in buy_the_dip %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="neg">-{{ '%.2f'|format(r.dip_pct) }}%</td>
+        <td class="pos">+{{ '%.2f'|format(r.bounce_pct) }}%</td>
+        <td>₹{{ '%.2f'|format(r.low_price) }}</td>
+        <td>₹{{ '%.2f'|format(r.current_price) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" style="color:#9aa0a6;">No confirmed dip-bounces right now — watching live.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      Not backtested. A confirmed bounce can still fail and roll back over — this is not a guarantee the low is in.
+      Research signal only, not investment advice.
+    </p>
+  </div>
+  {% endif %}
+
+  {% if pulse_live %}
+  <script>
+  (function () {
+    function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    }); }
+    function rowsOrEmpty(rows, colspan, emptyText, renderFn) {
+      if (!rows || rows.length === 0) {
+        return '<tr><td colspan="' + colspan + '" style="color:#9aa0a6;">' + emptyText + '</td></tr>';
+      }
+      return rows.map(renderFn).join('');
+    }
+    function renderSustained(r) {
+      return '<tr><td><a href="/chart/' + esc(r.symbol) + '">' + esc(r.symbol) + '</a></td>'
+        + '<td class="pos">' + (r.buy_bucket_ratio * 100).toFixed(0) + '% of sub-windows</td>'
+        + '<td class="pos">+' + r.price_change_pct.toFixed(2) + '%</td>'
+        + '<td>' + Math.round(r.total_volume).toLocaleString('en-IN') + '</td></tr>';
+    }
+    function renderDip(r) {
+      return '<tr><td><a href="/chart/' + esc(r.symbol) + '">' + esc(r.symbol) + '</a></td>'
+        + '<td class="neg">-' + r.dip_pct.toFixed(2) + '%</td>'
+        + '<td class="pos">+' + r.bounce_pct.toFixed(2) + '%</td>'
+        + '<td>₹' + r.low_price.toFixed(2) + '</td>'
+        + '<td>₹' + r.current_price.toFixed(2) + '</td></tr>';
+    }
+    function poll() {
+      fetch('/api/live-triggers').then(function (resp) { return resp.json(); }).then(function (data) {
+        var sb = document.getElementById('sustained-buying-body');
+        if (sb) sb.innerHTML = rowsOrEmpty(data.sustained_buying, 4, 'No sustained buying right now — watching live.', renderSustained);
+        var bd = document.getElementById('buy-the-dip-body');
+        if (bd) bd.innerHTML = rowsOrEmpty(data.buy_the_dip, 5, 'No confirmed dip-bounces right now — watching live.', renderDip);
+      }).catch(function () { /* transient poll failure -- next tick will retry, no need to surface this */ });
+    }
+    poll();
+    setInterval(poll, 2000);
+  })();
+  </script>
+  {% endif %}
+
+  {% if pulse_history_json %}
+  <div class="card">
+    <h3 style="margin-top:0;">Buy/sell volume through the day</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+      Every 5-min snapshot since market open today — watch for the buy line crossing under the sell line (or vice versa) as a shift in who's in control.
+    </p>
+    {% if pulse_history_count < 3 %}
+    <p style="color:#d4a72c; font-size:12px;">⚠ Only {{ pulse_history_count }} snapshot{{ 's' if pulse_history_count != 1 else '' }} recorded so far today — the line below will look like a single dot until more accumulate. This refreshes every 5 minutes during market hours (9:20 AM–3:30 PM IST), so it fills in through the session.</p>
+    {% endif %}
+    <div id="pulsehistory" style="height:280px;"></div>
+  </div>
+  <script>
+    (function () {
+      const h = {{ pulse_history_json | safe }};
+      Plotly.newPlot('pulsehistory', [
+        {x: h.as_of, y: h.buy_volume_pct, type: 'scatter', mode: 'lines', name: 'Buy volume %', line: {color: '#4caf50', width: 2}},
+        {x: h.as_of, y: h.sell_volume_pct, type: 'scatter', mode: 'lines', name: 'Sell volume %', line: {color: '#f44336', width: 2}},
+      ], {
+        paper_bgcolor: '#161922', plot_bgcolor: '#161922', font: {color: '#e6e6e6', size: 11},
+        margin: {t: 10, b: 40, l: 45, r: 20},
+        legend: {orientation: 'h', y: 1.15},
+        xaxis: {gridcolor: '#262a35', title: 'Time (IST)'},
+        yaxis: {gridcolor: '#262a35', title: '% of volume', range: [0, 100]},
+        shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: 50, y1: 50, line: {color: '#9aa0a6', width: 1, dash: 'dot'}}],
+      }, {responsive: true});
+    })();
+  </script>
+  <div class="card">
+    <h3 style="margin-top:0;">Total volume traded through the day</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+      Actual shares traded in each 5-min snapshot since market open — green/red split shows how much of that volume was buying vs selling.
+      Expect the classic U-shape: heavier at the open and into the close, quieter mid-session.
+      {% if pulse_history_count < 3 %}Only {{ pulse_history_count }} snapshot{{ 's' if pulse_history_count != 1 else '' }} so far — fills in as the session runs.{% endif %}
+    </p>
+    <div id="volhistory" style="height:280px;"></div>
+  </div>
+  <script>
+    (function () {
+      const h = {{ pulse_history_json | safe }};
+      Plotly.newPlot('volhistory', [
+        {x: h.as_of, y: h.buy_volume, type: 'bar', name: 'Buy volume', marker: {color: '#4caf50'}},
+        {x: h.as_of, y: h.sell_volume, type: 'bar', name: 'Sell volume', marker: {color: '#f44336'}},
+      ], {
+        barmode: 'stack',
+        paper_bgcolor: '#161922', plot_bgcolor: '#161922', font: {color: '#e6e6e6', size: 11},
+        margin: {t: 10, b: 40, l: 55, r: 20},
+        legend: {orientation: 'h', y: 1.15},
+        xaxis: {gridcolor: '#262a35', title: 'Time (IST)'},
+        yaxis: {gridcolor: '#262a35', title: 'Shares traded'},
+      }, {responsive: true});
+    })();
+  </script>
+  {% endif %}
+
+  {% if volume_chart_json %}
+  <div class="card">
+    <h3 style="margin-top:0;">Which stocks are moving the volume right now</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+      Top 25 stocks by traded volume on the last 5-min bar — green = volume traded on an up-bar (buying), red = down-bar (selling). Bar length is volume, not price move.
+    </p>
+    <div id="volchart" style="height:560px;"></div>
+  </div>
+  <script>
+    (function () {
+      const v = {{ volume_chart_json | safe }};
+      const colors = v.side.map(s => s === 'buy' ? '#4caf50' : '#f44336');
+      const customdata = v.symbols.map((s, i) => [v.bar_return_pct[i], v.signal[i]]);
+      Plotly.newPlot('volchart', [{
+        x: v.volume, y: v.symbols, type: 'bar', orientation: 'h',
+        marker: {color: colors},
+        customdata: customdata,
+        hovertemplate: '%{y}: %{x:,.0f} shares (%{customdata[0]:+.2f}%%) — %{customdata[1]}<extra></extra>',
+      }], {
+        paper_bgcolor: '#161922', plot_bgcolor: '#161922', font: {color: '#e6e6e6', size: 11},
+        margin: {t: 10, b: 40, l: 90, r: 20},
+        xaxis: {title: 'Volume (shares)', gridcolor: '#262a35'},
+        yaxis: {automargin: true},
+      }, {responsive: true});
+    })();
+  </script>
+  {% endif %}
+
+  <div class="card">
+    <h3 style="margin-top:0;">Heaviest buy volume (top 10)
+      {% if pulse_live %}<span style="display:inline-flex; align-items:center; gap:5px; background:#0f2818; color:#4caf50; border:1px solid #2a5c36; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700; vertical-align:middle;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#4caf50; animation: pulse 2s infinite;"></span>LIVE</span>
+      {% else %}<span style="color:#9aa0a6; font-size:12px; font-weight:400;">(last completed 5-min bar)</span>{% endif %}
+    </h3>
+    {% if top_buy_volume %}
+    <table>
+      <tr><th>Symbol</th><th>Volume</th><th>Bar move</th><th>Price</th><th style="text-align:left;">Volume + price read</th></tr>
+      {% for r in top_buy_volume %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td>{{ '{:,.0f}'.format(r.volume) }}</td>
+        <td class="pos">+{{ '%.2f'|format(r.bar_return_pct) }}%</td>
+        <td>₹{{ '%.2f'|format(r.price) }}</td>
+        <td style="text-align:left;">{% if r.signal %}<span class="{{ 'pos' if r.signal_class == 'good' else ('neg' if r.signal_class == 'bad' else ('warn' if r.signal_class == 'caution' else '')) }}">{{ r.signal }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No live bar data right now.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Heaviest sell volume (top 10)
+      {% if pulse_live %}<span style="display:inline-flex; align-items:center; gap:5px; background:#0f2818; color:#4caf50; border:1px solid #2a5c36; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700; vertical-align:middle;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#4caf50; animation: pulse 2s infinite;"></span>LIVE</span>
+      {% else %}<span style="color:#9aa0a6; font-size:12px; font-weight:400;">(last completed 5-min bar)</span>{% endif %}
+    </h3>
+    {% if top_sell_volume %}
+    <table>
+      <tr><th>Symbol</th><th>Volume</th><th>Bar move</th><th>Price</th><th style="text-align:left;">Volume + price read</th></tr>
+      {% for r in top_sell_volume %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td>{{ '{:,.0f}'.format(r.volume) }}</td>
+        <td class="neg">{{ '%.2f'|format(r.bar_return_pct) }}%</td>
+        <td>₹{{ '%.2f'|format(r.price) }}</td>
+        <td style="text-align:left;">{% if r.signal %}<span class="{{ 'pos' if r.signal_class == 'good' else ('neg' if r.signal_class == 'bad' else ('warn' if r.signal_class == 'caution' else '')) }}">{{ r.signal }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No live bar data right now.</p>{% endif %}
+  </div>
+  {% else %}
+  <div class="card">
+    <p style="color:#9aa0a6; font-size:13px;">
+      No live market pulse yet today — this needs <code>run_momentum_shift.py</code> to have fired at least once
+      during market hours (it runs every 5 minutes and refreshes this automatically).
+    </p>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="metrics">
+      {% if breadth.swing %}
+      <div class="metric">
+        <div class="label">Swing breadth ({{ breadth.swing.total }} scored)</div>
+        <div class="value"><span class="pos">{{ breadth.swing.buy }} BUY</span> / <span class="neg">{{ breadth.swing.sell }} SELL</span> / {{ breadth.swing.hold }} HOLD</div>
+      </div>
+      {% endif %}
+      {% if breadth.intraday %}
+      <div class="metric">
+        <div class="label">Intraday breadth ({{ breadth.intraday.total }} scored)</div>
+        <div class="value"><span class="pos">{{ breadth.intraday.buy }} BUY</span> / <span class="neg">{{ breadth.intraday.sell }} SELL</span> / {{ breadth.intraday.hold }} HOLD</div>
+      </div>
+      {% endif %}
+      {% if fii_dii is not none %}
+      <div class="metric">
+        <div class="label">FII/DII tilt (market-wide)</div>
+        <div class="value {{ 'pos' if fii_dii > 0 else ('neg' if fii_dii < 0 else '') }}">{{ '%.2f'|format(fii_dii) }} {{ 'bullish' if fii_dii > 0.05 else ('bearish' if fii_dii < -0.05 else 'neutral') }}</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if intensity %}
+  <div class="card">
+    <h3 style="margin-top:0;">Market movement intensity</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+      Average magnitude of move across the whole scored universe — how hard the market is moving, regardless of direction.
+    </p>
+    <div class="metrics">
+      {% if intensity.intraday %}
+      <div class="metric">
+        <div class="label">Today (first-hour move, {{ intensity.intraday.total }} stocks)</div>
+        <div class="value">{{ intensity.intraday.avg_abs_move_pct }}% avg — <span class="{{ 'neg' if intensity.intraday.level == 'High / volatile' else ('warn' if intensity.intraday.level == 'Active' else '') }}">{{ intensity.intraday.level }}</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Big movers today (≥2% in 1st hour)</div>
+        <div class="value">{{ intensity.intraday.big_movers }}</div>
+      </div>
+      {% endif %}
+      {% if intensity.swing %}
+      <div class="metric">
+        <div class="label">5-day move ({{ intensity.swing.total }} stocks)</div>
+        <div class="value">{{ intensity.swing.avg_abs_move_pct }}% avg — <span class="{{ 'neg' if intensity.swing.level == 'High / volatile' else ('warn' if intensity.swing.level == 'Active' else '') }}">{{ intensity.swing.level }}</span></div>
+      </div>
+      <div class="metric">
+        <div class="label">Big 5-day movers (≥5%)</div>
+        <div class="value">{{ intensity.swing.big_movers }}</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h3 style="margin-top:0;">Top order-book quote pressure (buy side)</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+      Live bid/ask quantity imbalance — pending orders waiting to trade, not volume that's already traded
+      (see the traded-volume market pulse above). Needs Kite configured; empty if not.
+    </p>
+    {% if top_buy_pressure %}
+    <table>
+      <tr><th>Symbol</th><th>Buy %</th><th>Sell %</th><th>Price</th></tr>
+      {% for r in top_buy_pressure %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="pos">{{ '%.0f'|format(r.buy_pct) }}%</td>
+        <td class="neg">{{ '%.0f'|format(r.sell_pct) }}%</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No order-book data today.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Top order-book quote pressure (sell side)</h3>
+    {% if top_sell_pressure %}
+    <table>
+      <tr><th>Symbol</th><th>Buy %</th><th>Sell %</th><th>Price</th></tr>
+      {% for r in top_sell_pressure %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="pos">{{ '%.0f'|format(r.buy_pct) }}%</td>
+        <td class="neg">{{ '%.0f'|format(r.sell_pct) }}%</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No order-book data today.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Institutional bulk/block buying</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">Net buy-side bulk/block deal activity today — the "smart money" herd.</p>
+    {% if top_bulk_buying %}
+    <table>
+      <tr><th>Symbol</th><th>Deal tilt</th><th>Price</th><th>Signal</th></tr>
+      {% for r in top_bulk_buying %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="pos">{{ '%.2f'|format(r.bulk_block_score) }}</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+        <td><span class="badge badge-{{ r.signal|lower }}">{{ r.signal }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No bulk/block buying today.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Institutional bulk/block selling</h3>
+    {% if top_bulk_selling %}
+    <table>
+      <tr><th>Symbol</th><th>Deal tilt</th><th>Price</th><th>Signal</th></tr>
+      {% for r in top_bulk_selling %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="neg">{{ '%.2f'|format(r.bulk_block_score) }}</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+        <td><span class="badge badge-{{ r.signal|lower }}">{{ r.signal }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No bulk/block selling today.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Top gainers (5d momentum)</h3>
+    {% if top_gainers %}
+    <table>
+      <tr><th>Symbol</th><th>Mom 5d</th><th>RSI</th><th>Price</th></tr>
+      {% for r in top_gainers %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="pos">{{ '%.2f'|format(r.mom_5d * 100) }}%</td>
+        <td>{{ '%.0f'|format(r.rsi) }}</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No data today.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Top losers (5d momentum)</h3>
+    {% if top_losers %}
+    <table>
+      <tr><th>Symbol</th><th>Mom 5d</th><th>RSI</th><th>Price</th></tr>
+      {% for r in top_losers %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="neg">{{ '%.2f'|format(r.mom_5d * 100) }}%</td>
+        <td>{{ '%.0f'|format(r.rsi) }}</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No data today.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Most talked about</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">Highest news-article coverage today — where crowd attention is concentrated.</p>
+    {% if most_talked %}
+    <table>
+      <tr><th>Symbol</th><th>Articles</th><th>Sentiment</th><th>Signal</th></tr>
+      {% for r in most_talked %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td>{{ r.article_count }}</td>
+        <td class="{{ 'pos' if r.sentiment_score > 0 else ('neg' if r.sentiment_score < 0 else '') }}">{{ '%.2f'|format(r.sentiment_score) }}</td>
+        <td><span class="badge badge-{{ r.signal|lower }}">{{ r.signal }}</span></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="color:#9aa0a6; font-size:13px;">No news-covered stocks today.</p>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

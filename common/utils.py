@@ -1,4 +1,5 @@
 import logging
+import sys
 import time
 from pathlib import Path
 
@@ -6,6 +7,13 @@ import requests
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# TRANSITIONAL: data/, signals/, notify/ moved to archive/ (Python->Rust
+# migration, see archive/README.md) but backtest/ still imports from them to
+# build feature_history.csv. Remove this once the Rust data/signals crates
+# can export training features directly and backtest/ no longer needs the
+# archived Python fetchers/scorers.
+sys.path.insert(0, str(ROOT / "archive"))
 
 
 def load_config(path: str = None) -> dict:

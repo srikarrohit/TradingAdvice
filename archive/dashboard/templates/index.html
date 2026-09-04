@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% set auto_refresh_seconds = 60 %}
+{% block content %}
+{% if not has_data %}
+  <div class="card">No picks yet — run <code>python run_daily.py</code> first.</div>
+{% else %}
+
+  {% if breakouts %}
+  <h2>Confirmed breakouts — {{ run_date }}</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    Pressure → Confirmation → Entry → Stop-loss. Only stocks where price has actually closed above resistance on real
+    volume with a strong bullish candle — not just elevated pressure, which can be absorption or a spike about to
+    reverse. Click a symbol for the full confirmation checklist.
+  </p>
+  <div class="card">
+    <table>
+      <tr><th>Symbol</th><th>Resistance</th><th>Entry</th><th>Target</th><th>Stop-loss</th></tr>
+      {% for r in breakouts %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td>₹{{ '%.2f'|format(r.resistance) }}</td>
+        <td style="font-weight:700;">₹{{ '%.2f'|format(r.entry) }}</td>
+        <td class="pos">₹{{ '%.2f'|format(r.target) }}</td>
+        <td class="neg">₹{{ '%.2f'|format(r.stop) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  {% if pressure_top %}
+  <h2>Top 10 stocks by Market Pressure — {{ run_date }}</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    0-100 composite of momentum, relative volume (RVOL), breakout strength, order-flow, news sentiment, and VWAP bias —
+    from real same-day 5-minute bars plus today's matched news coverage. Backtested at full NSE-universe scale
+    (443,747 samples): a higher score correlates with a WORSE 30/60-min forward return, not better (correlation -0.03) —
+    "Strong bullish pressure" readings look more like short-term exhaustion than continuation in this data. High
+    pressure alone isn't a buy signal — see Confirmed breakouts above for names where price has actually responded
+    and shown a real (backtested) edge. Sector strength and F&amp;O open-interest confirmation still aren't included.
+    See <a href="/how-it-works#pressure">How It Works</a>. Price/volume columns go LIVE (Kite tick feed) once this
+    page has been open a few seconds — no page reload needed to see them start ticking on the next auto-refresh.
+  </p>
+  <div class="card">
+    <table>
+      <tr><th></th><th>Symbol</th><th>Score</th><th style="text-align:left;">Read</th><th>Price</th><th>Today's volume</th></tr>
+      {% for r in pressure_top %}
+      <tr>
+        <td style="font-size:20px;">{{ r.emoji }}</td>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="{{ 'pos' if r.total >= 65 else ('neg' if r.total < 45 else 'warn') }}" style="font-weight:700;">{{ r.total }}/100</td>
+        <td style="text-align:left;">{{ r.label }}</td>
+        <td>
+          ₹{{ '%.2f'|format(r.live_price if r.live_price is defined else r.last_price) }}
+          {% if r.live_price is defined %}<span title="live, {{ '%.0f'|format(r.live_age_seconds) }}s ago" style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#4caf50; animation: pulse 2s infinite; margin-left:4px;"></span>{% endif %}
+        </td>
+        <td>{% if r.live_volume is defined %}{{ '{:,.0f}'.format(r.live_volume) }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  {% if indicator_swing_bulls or indicator_swing_bears or indicator_intraday_bulls or indicator_intraday_bears %}
+  <h2>Indicator signals — {{ run_date }}</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    Pure technical ranking — no ML model, no sentiment/news, no institutional flow. Swing uses SMA20/50/200 + MACD + RSI + ADX/DI + OBV + Volume.
+    Intraday uses VWAP + Volume + EMA12/26 + RSI + ADX/DI + Stochastic. Each is a single continuous score (-1 to +1), not a checklist — click a
+    symbol for the full factor-by-factor breakdown on its chart page.
+  </p>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Swing (multi-day) setups</h3>
+    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:280px;">
+        <h4 style="color:#4caf50; margin-bottom:6px;">Top bullish</h4>
+        {% if indicator_swing_bulls %}
+        <table>
+          <tr><th>Symbol</th><th>Score</th><th>Price</th></tr>
+          {% for r in indicator_swing_bulls[:10] %}
+          <tr>
+            <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+            <td class="pos">{{ '%.2f'|format(r.score) }}</td>
+            <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}<p style="color:#9aa0a6; font-size:13px;">No bullish setups today.</p>{% endif %}
+      </div>
+      <div style="flex:1; min-width:280px;">
+        <h4 style="color:#f44336; margin-bottom:6px;">Top bearish</h4>
+        {% if indicator_swing_bears %}
+        <table>
+          <tr><th>Symbol</th><th>Score</th><th>Price</th></tr>
+          {% for r in indicator_swing_bears[:10] %}
+          <tr>
+            <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+            <td class="neg">{{ '%.2f'|format(r.score) }}</td>
+            <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}<p style="color:#9aa0a6; font-size:13px;">No bearish setups today.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Intraday setups</h3>
+    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:280px;">
+        <h4 style="color:#4caf50; margin-bottom:6px;">Top bullish</h4>
+        {% if indicator_intraday_bulls %}
+        <table>
+          <tr><th>Symbol</th><th>Score</th><th>Price</th></tr>
+          {% for r in indicator_intraday_bulls[:10] %}
+          <tr>
+            <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+            <td class="pos">{{ '%.2f'|format(r.score) }}</td>
+            <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}<p style="color:#9aa0a6; font-size:13px;">No bullish setups today.</p>{% endif %}
+      </div>
+      <div style="flex:1; min-width:280px;">
+        <h4 style="color:#f44336; margin-bottom:6px;">Top bearish</h4>
+        {% if indicator_intraday_bears %}
+        <table>
+          <tr><th>Symbol</th><th>Score</th><th>Price</th></tr>
+          {% for r in indicator_intraday_bears[:10] %}
+          <tr>
+            <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+            <td class="neg">{{ '%.2f'|format(r.score) }}</td>
+            <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}<p style="color:#9aa0a6; font-size:13px;">No bearish setups today.</p>{% endif %}
+      </div>
+    </div>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      Built from real same-day 5-minute bars (not daily bars) — VWAP, volume, and the last 15 minutes of actual price
+      movement all reflect the current session. Stocks that don't trade enough minute-to-minute are filtered out before scoring.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Intraday setups under ₹100</h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">Same ranking as above, filtered to stocks currently trading under ₹100.</p>
+    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:280px;">
+        <h4 style="color:#4caf50; margin-bottom:6px;">Top bullish</h4>
+        {% if indicator_intraday_bulls_under100 %}
+        <table>
+          <tr><th>Symbol</th><th>Score</th><th>Price</th></tr>
+          {% for r in indicator_intraday_bulls_under100[:10] %}
+          <tr>
+            <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+            <td class="pos">{{ '%.2f'|format(r.score) }}</td>
+            <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}<p style="color:#9aa0a6; font-size:13px;">No bullish setups under ₹100 today.</p>{% endif %}
+      </div>
+      <div style="flex:1; min-width:280px;">
+        <h4 style="color:#f44336; margin-bottom:6px;">Top bearish</h4>
+        {% if indicator_intraday_bears_under100 %}
+        <table>
+          <tr><th>Symbol</th><th>Score</th><th>Price</th></tr>
+          {% for r in indicator_intraday_bears_under100[:10] %}
+          <tr>
+            <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+            <td class="neg">{{ '%.2f'|format(r.score) }}</td>
+            <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}<p style="color:#9aa0a6; font-size:13px;">No bearish setups under ₹100 today.</p>{% endif %}
+      </div>
+    </div>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      Low-priced stocks move in bigger percentage swings on smaller rupee moves and can be thinner even after this
+      ranking's liquidity floor — size positions accordingly.
+    </p>
+  </div>
+  {% endif %}
+
+  <h2>Composite picks — {{ run_date }}</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    Blends the indicator score above with sentiment/news, institutional bulk-block deals, FII/DII flow, and opening-range —
+    broader context, not indicator-only. ML model disabled.
+  </p>
+  <div class="card" style="padding:10px 16px;">
+    Show top:
+    {% for opt in [10, 15, 20, 30] %}
+      <a href="/?n={{ opt }}" style="{{ 'font-weight:700;color:#fff;' if opt == n else '' }} margin-right:12px;">{{ opt }}</a>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <div id="chart" style="height:420px;"></div>
+  </div>
+  <div class="card">
+    <table>
+      <tr>
+        <th>Rank</th><th>Symbol</th><th>Composite signal</th><th>Swing verdict</th><th>Holding period</th><th>Composite</th><th>Technical</th><th>Sentiment</th>
+        <th>Price</th><th>Target</th><th>Stop-loss</th><th>Mom 5d</th><th>Mom 20d</th><th>RSI</th>
+        <th>Buy %</th><th>Sell %</th><th>Articles</th>
+      </tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.rank }}</td><td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td><span class="badge badge-{{ r.signal|lower }}" title="Composite score signal — the multi-day technical/sentiment/flow-weighted score, not the Swing verdict checklist in the next column">Composite {{ r.signal }}</span></td>
+        <td>
+          {% if r.swing_verdict %}
+          <span class="badge badge-{{ 'buy' if r.swing_css == 'good' else ('sell' if r.swing_css == 'bad' else 'hold') }}" title="{{ r.swing_passed }}/{{ r.swing_total }} factors confirm">{{ r.swing_verdict }}</span>
+          {% if r.sell_triggers %}<div style="color:#f44336; font-size:11px; margin-top:2px;">⚠ {{ r.sell_triggers|join(', ') }}</div>{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td style="text-align:left; font-size:11px; color:#9aa0a6;">{{ r.holding_period or '—' }}</td>
+        <td class="{{ 'pos' if r.composite_score > 0 else 'neg' }}">{{ '%.3f'|format(r.composite_score) }}</td>
+        <td>{{ '%.3f'|format(r.technical_score) }}</td>
+        <td>{{ '%.3f'|format(r.sentiment_score) }}</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+        <td class="pos">{% if r.target_price %}₹{{ '%.2f'|format(r.target_price) }}{% else %}—{% endif %}</td>
+        <td class="neg">{% if r.stop_loss_price %}₹{{ '%.2f'|format(r.stop_loss_price) }}{% else %}—{% endif %}</td>
+        <td class="{{ 'pos' if r.mom_5d > 0 else 'neg' }}">{{ '%.2f'|format(r.mom_5d * 100) }}%</td>
+        <td class="{{ 'pos' if r.mom_20d > 0 else 'neg' }}">{{ '%.2f'|format(r.mom_20d * 100) }}%</td>
+        <td>{{ '%.0f'|format(r.rsi) }}</td>
+        <td class="pos">{% if r.buy_pct %}{{ '%.1f'|format(r.buy_pct) }}%{% else %}—{% endif %}</td>
+        <td class="neg">{% if r.sell_pct %}{{ '%.1f'|format(r.sell_pct) }}%{% else %}—{% endif %}</td>
+        <td>{{ r.article_count }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      "Swing verdict" is the 5-factor checklist (trend structure, momentum, volume, OBV, ADX/DI) from each stock's own chart page —
+      a stricter, more explainable read than the composite score alone. Click a symbol for the full breakdown and live sell-trigger detail.
+      *Holding period is a guideline, not a fixed hold — exit earlier if a sell trigger (shown in red above) fires first.
+    </p>
+  </div>
+
+  {% if intraday_rows %}
+  <h2>Intraday picks (same-day, entry now → 3:30 PM close)</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    "Est. EOD return" is a heuristic projection (first-hour momentum extrapolated forward with decay) —
+    not a backtested/validated forecast, treat as a rough guide only.
+  </p>
+  <div class="card">
+    <table>
+      <tr>
+        <th>Rank</th><th>Symbol</th><th>Composite signal</th><th>Intraday verdict</th><th>Intraday score</th><th>1st-hr return</th>
+        <th>Gap</th><th>Vol confirm</th><th>Buy %</th><th>Sell %</th><th>Buy near</th><th>Est. EOD return*</th><th>Target</th><th>Stop-loss</th>
+      </tr>
+      {% for r in intraday_rows %}
+      <tr>
+        <td>{{ r.rank }}</td><td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td><span class="badge badge-{{ r.signal|lower }}" title="Composite score signal — the intraday-weighted composite, not the Intraday verdict checklist in the next column">Composite {{ r.signal }}</span></td>
+        <td>{% if r.intraday_verdict_label %}<span class="{{ 'pos' if r.intraday_verdict_css == 'good' else ('neg' if r.intraday_verdict_css == 'bad' else 'warn') }}">{{ r.intraday_verdict_label }}</span>{% else %}—{% endif %}</td>
+        <td class="{{ 'pos' if r.intraday_score > 0 else 'neg' }}">{{ '%.3f'|format(r.intraday_score) }}</td>
+        <td class="{{ 'pos' if r.intrahour_return_pct > 0 else 'neg' }}">{{ '%.2f'|format(r.intrahour_return_pct) }}%</td>
+        <td class="{{ 'pos' if r.gap_return_pct > 0 else 'neg' }}">{{ '%.2f'|format(r.gap_return_pct) }}%</td>
+        <td>{{ '%.2f'|format(r.volume_confirmation) }}</td>
+        <td class="pos">{% if r.buy_pct %}{{ '%.1f'|format(r.buy_pct) }}%{% else %}—{% endif %}</td>
+        <td class="neg">{% if r.sell_pct %}{{ '%.1f'|format(r.sell_pct) }}%{% else %}—{% endif %}</td>
+        <td>₹{{ '%.2f'|format(r.last_price) }}</td>
+        <td class="{{ 'pos' if r.est_eod_return_pct and r.est_eod_return_pct > 0 else 'neg' }}">{% if r.est_eod_return_pct %}{{ '%.2f'|format(r.est_eod_return_pct) }}%{% else %}—{% endif %}</td>
+        <td class="pos">{% if r.target_price %}₹{{ '%.2f'|format(r.target_price) }}{% else %}—{% endif %}</td>
+        <td class="neg">{% if r.stop_loss_price %}₹{{ '%.2f'|format(r.stop_loss_price) }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  <script>
+    const d = {{ chart_json | safe }};
+    Plotly.newPlot('chart', [
+      {x: d.symbols, y: d.technical, name: 'Technical', type: 'bar'},
+      {x: d.symbols, y: d.sentiment, name: 'Sentiment', type: 'bar'},
+      {x: d.symbols, y: d.bulk_block, name: 'Bulk/Block', type: 'bar'},
+      {x: d.symbols, y: d.opening_range, name: 'Opening Range', type: 'bar'},
+    ], {
+      barmode: 'stack', paper_bgcolor: '#161922', plot_bgcolor: '#161922',
+      font: {color: '#e6e6e6'}, legend: {orientation: 'h', y: -0.35},
+      margin: {t: 20, b: 140, l: 60, r: 20},
+      xaxis: {tickangle: -60, automargin: true, tickfont: {size: 11}},
+      yaxis: {automargin: true}
+    }, {responsive: true});
+  </script>
+{% endif %}
+{% endblock %}

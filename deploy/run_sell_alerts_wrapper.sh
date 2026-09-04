@@ -8,5 +8,5 @@ mkdir -p logs
 exec flock -n /tmp/trade-market-sell-alerts-run.lock -c "
   source /home/ec2-user/venv/bin/activate
   [ -f /home/ec2-user/trade-market/.env.secrets ] && source /home/ec2-user/trade-market/.env.secrets
-  python run_sell_alerts.py >> logs/sell_alerts_\$(date +%F).log 2>&1
+  python archive/run_sell_alerts.py >> logs/sell_alerts_\$(date +%F).log 2>&1
 "

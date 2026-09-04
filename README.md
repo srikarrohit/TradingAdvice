@@ -13,31 +13,45 @@ Nothing here places trades automatically.
 
 ## Architecture
 
-- **Universe**: all NSE-listed equities (`data/nse_universe.py`), ~1,900 stocks.
+**Mid-migration from an all-Python stack to Python-for-training +
+Rust-for-everything-else.** The original implementation (data fetching,
+signals, dashboard, notifications) has moved to `archive/` as reference
+material; `rust/` holds the in-progress Rust port that will become the live
+API/business-logic layer. See `archive/README.md` for why, and the Rust
+crates' doc comments for per-module porting status (all stubs as of this
+writing — nothing in `rust/` is live yet). `backtest/` is unaffected by this
+move and remains the only active Python code.
+
+- **Universe**: all NSE-listed equities (`archive/data/nse_universe.py`),
+  ~1,900 stocks.
 - **News**: RSS feeds + GDELT, fetched broadly once and matched to tickers by
-  company name (not per-ticker queries) — `data/news_fetch.py`.
-- **Prices**: `data/price_fetch.py` — yfinance by default; a Kite Connect
-  adapter is included and switches on automatically once you configure it
-  (see below).
-- **Signals**: technical momentum/RSI/volatility (`signals/technical.py`),
-  finance-lexicon sentiment (`signals/sentiment.py`), institutional
-  bulk/block-deal + FII/DII flow (`signals/flows.py`).
-- **Scoring**: `signals/scoring.py` blends the rule-based composite with the
-  ML ensemble (`signals/ml_model.py`) if a trained model is present.
-- **Backtest + ML training**: `backtest/backtest.py` simulates the pipeline
-  over history and reports hit rate / avg return / Sharpe / drawdown vs the
-  Nifty 500. `backtest/train_model.py` trains a Random Forest + Gradient
-  Boosting + Ridge ensemble on that same historical data to predict forward
-  5-day return.
+  company name (not per-ticker queries) — `archive/data/news_fetch.py`.
+- **Prices**: `archive/data/price_fetch.py` — yfinance by default; a Kite
+  Connect adapter is included and switches on automatically once you
+  configure it (see below).
+- **Signals**: technical momentum/RSI/volatility
+  (`archive/signals/technical.py`), finance-lexicon sentiment
+  (`archive/signals/sentiment.py`), institutional bulk/block-deal + FII/DII
+  flow (`archive/signals/flows.py`).
+- **Scoring**: `archive/signals/scoring.py` blends the rule-based composite
+  with the ML ensemble (`archive/signals/ml_model.py`) if a trained model is
+  present.
+- **Backtest + ML training** (active Python, `backtest/`): `backtest/backtest.py`
+  simulates the pipeline over history and reports hit rate / avg return /
+  Sharpe / drawdown vs the Nifty 500. `backtest/train_model.py` trains a
+  Random Forest + Gradient Boosting + Ridge ensemble on that same historical
+  data to predict forward 5-day return. It still imports from `archive/data`
+  and `archive/signals` (via a transitional `sys.path` shim in
+  `common/utils.py`) to build its feature history — see `archive/README.md`.
 
 ## Split deployment
 
 - **Local machine**: run backtests and (re)train the ML model here — this is
   RAM-heavy and not time-sensitive.
-- **EC2 (18.61.57.195)**: runs only the lightweight daily inference job
-  (`run_daily.py`) on a cron schedule shortly after NSE open. It uses whatever
-  trained model you've synced over; if none is present it runs on the
-  rule-based composite alone.
+- **EC2 (16.112.243.119, Elastic IP, t3.micro)**: runs only the lightweight daily
+  inference job (`archive/run_daily.py` today; will become a Rust binary) on a
+  cron schedule shortly after NSE open. It uses whatever trained model you've
+  synced over; if none is present it runs on the rule-based composite alone.
 
 ## Setup
 
@@ -51,7 +65,7 @@ pip install -r requirements.txt
 ## Usage
 
 ```
-python run_daily.py                  # today's ranked picks -> output/YYYY-MM-DD_picks.csv
+python archive/run_daily.py          # today's ranked picks -> output/YYYY-MM-DD_picks.csv
 python -m backtest.backtest          # run the historical simulation -> backtest/feature_history.csv
 python -m backtest.train_model       # train the ML ensemble from that feature history
 ```

@@ -1,0 +1,11 @@
+[package]
+name = "signals"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+common = { workspace = true }
+serde = { workspace = true }
+chrono = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }

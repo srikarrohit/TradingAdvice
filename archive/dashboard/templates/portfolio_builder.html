@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>Portfolio builder</h2>
+
+  <div style="display:flex; gap:8px; margin-bottom:14px;">
+    <a href="/portfolio-builder?mode=intraday{% if amount %}&amount={{ amount }}&risk_pct={{ risk_pct }}{% endif %}"
+       style="padding:7px 16px; border-radius:6px; text-decoration:none; font-size:13px; font-weight:700;
+              background:{{ '#8ab4f8' if mode == 'intraday' else '#161922' }}; color:{{ '#0f1115' if mode == 'intraday' else '#9aa0a6' }};
+              border:1px solid {{ '#8ab4f8' if mode == 'intraday' else '#262a35' }};">Intraday</a>
+    <a href="/portfolio-builder?mode=long_term{% if amount %}&amount={{ amount }}&risk_pct={{ risk_pct }}{% endif %}"
+       style="padding:7px 16px; border-radius:6px; text-decoration:none; font-size:13px; font-weight:700;
+              background:{{ '#8ab4f8' if mode == 'long_term' else '#161922' }}; color:{{ '#0f1115' if mode == 'long_term' else '#9aa0a6' }};
+              border:1px solid {{ '#8ab4f8' if mode == 'long_term' else '#262a35' }};">Long term (up to ~1 week)</a>
+  </div>
+
+  {% if mode == 'long_term' %}
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    Stocks in a rising trend on BOTH the ~1-week window (+1% or more) AND the ~1-month window (+3% or more) — a single
+    positive window alone is too easily just noise, so this requires the trend to show up on both timeframes.
+    <strong style="color:#e6e6e6;">Illustrative thresholds, not backtested for this specific filter</strong> — this is a
+    reasoned rule, not a proven edge (see <a href="/backtest/intraday">/backtest/intraday</a> for what in this app
+    actually has a measured track record). Meant to be held up to about a week, not squared off same-day.
+    "Diversified" means spread across distinct names — this app has no sector/industry classification data, so it
+    can't verify diversification across sectors. Research signal only, not investment advice.
+  </p>
+  {% else %}
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    Turns today's BUY-side signals into a diversified, risk-sized allocation for a fixed amount you set here, filled in
+    priority order: <span style="color:#4caf50;">Confirmed breakout</span> (the only signal here with a demonstrated,
+    backtested edge — see <a href="/backtest/intraday">/backtest/intraday</a>) → <span style="color:#f9ab00;">Market Pressure</span>
+    (fills remaining slots only when breakouts don't cover them — backtested (<a href="/backtest/pressure">/backtest/pressure</a>)
+    with ~zero measured correlation to 30/60-min forward returns, so treat this tier as a weaker, unproven fallback, not a
+    confirmed signal) → <span style="color:#9aa0a6;">Composite BUY</span> (broader multi-day composite, for any slots still open).
+    "Diversified" means spread across distinct, independently-confirmed signals — this app has no sector/industry
+    classification data, so it can't verify diversification across sectors, only across names. Research signal only,
+    not investment advice.
+  </p>
+  {% endif %}
+
+  <div class="card" style="padding:16px;">
+    <form method="get" action="/portfolio-builder" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+      <input type="hidden" name="mode" value="{{ mode }}">
+      <div>
+        <label style="display:block; color:#9aa0a6; font-size:12px; margin-bottom:4px;">Amount to invest (₹)</label>
+        <input type="number" name="amount" value="{{ amount or '' }}" min="1000" step="1000" placeholder="e.g. 100000" required
+               style="padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6; font-size:14px; width:180px;">
+      </div>
+      <div>
+        <label style="display:block; color:#9aa0a6; font-size:12px; margin-bottom:4px;">Risk per trade (%)</label>
+        <input type="number" name="risk_pct" value="{{ risk_pct }}" min="0.1" max="5" step="0.1"
+               style="padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6; font-size:14px; width:100px;">
+      </div>
+      <button type="submit" style="padding:9px 20px; background:#8ab4f8; color:#0f1115; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Build portfolio</button>
+    </form>
+    <p style="color:#9aa0a6; font-size:11px; margin:10px 0 0;">
+      Each position is sized so a stop-loss hit loses roughly this % of your amount — not equal-weighted. No single
+      position can exceed 25% of the total regardless of what risk-sizing alone would allow.
+    </p>
+  </div>
+
+  {% if amount and not result %}
+  <div class="card"><p style="color:#9aa0a6;">Enter an amount above and submit.</p></div>
+  {% endif %}
+
+  {% if result %}
+    {% if not result.positions %}
+    <div class="card">
+      <p style="color:#9aa0a6;">
+        No positions could be built{% if candidate_count == 0 %} — {% if mode == 'long_term' %}no stocks rising on both the 1-week and 1-month window in today's data yet{% else %}no confirmed breakouts or composite BUY picks in today's data yet{% endif %}.{% else %} from {{ candidate_count }} candidate(s) — check the skipped list below.{% endif %}
+      </p>
+    </div>
+    {% else %}
+    <div class="card">
+      <div class="metrics">
+        <div class="metric"><div class="label">Positions</div><div class="value">{{ result.positions|length }}</div></div>
+        <div class="metric"><div class="label">Allocated</div><div class="value">₹{{ '{:,.0f}'.format(result.total_allocated) }}</div></div>
+        <div class="metric"><div class="label">Cash remaining</div><div class="value">₹{{ '{:,.0f}'.format(result.cash_remaining) }}</div></div>
+        <div class="metric"><div class="label">Total risk if all stops hit</div><div class="value neg">₹{{ '{:,.0f}'.format(result.total_risk) }} <span style="font-size:13px; color:#9aa0a6;">({{ result.total_risk_pct }}%)</span></div></div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:14px 16px; display:flex; gap:28px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:260px;">
+        <strong style="color:#4caf50;">✅ WHEN TO BUY</strong>
+        <p style="color:#e6e6e6; font-size:13px; margin:6px 0 0;">
+          Right now, at each position's Entry price below — these are all built from a signal that already confirmed
+          on a closed candle, not a forecast of a future price. Don't wait for a dip; if price has already moved well
+          past Entry by the time you place the order, that position is stretched — skip it this round rather than
+          chasing, and re-check this page or the stock's own chart page (linked in the Symbol column below) for a fresh setup.
+        </p>
+      </div>
+      <div style="flex:1; min-width:260px;">
+        <strong style="color:#f44336;">🚪 WHEN TO EXIT</strong>
+        {% if mode == 'long_term' %}
+        <p style="color:#e6e6e6; font-size:13px; margin:6px 0 0;">
+          Target hit → book the profit. Stop-loss hit → cut the loss, no averaging down, no "it'll come back." Neither
+          hit → this is meant to be held up to about a week, not indefinitely: if price closes below the "Weekly avg —
+          sell below this" column, the trend this position was bought for is arguably already broken, so sell there
+          even if the stop-loss hasn't been hit yet. Re-check this page for a fresh setup rather than holding past a week.
+        </p>
+        {% else %}
+        <p style="color:#e6e6e6; font-size:13px; margin:6px 0 0;">
+          Target hit → book the profit. Stop-loss hit → cut the loss, no averaging down, no "it'll come back." Neither
+          hit → for a "Confirmed breakout" or "Market Pressure" position (intraday-sourced), square off by 3:30 PM IST the same day.
+          Composite BUY positions are swing signals and can be held past the day — but check that stock's own chart
+          page for its live sell-trigger checklist before holding longer.
+        </p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <table>
+        <tr>
+          <th>Symbol</th><th style="text-align:left;">Signal</th><th>Entry</th><th>Target</th><th>Stop-loss</th>
+          {% if mode == 'long_term' %}<th>Weekly avg — sell below this</th>{% endif %}
+          <th>Shares</th><th>Allocated</th><th>% of portfolio</th><th>Risk if stopped</th>
+        </tr>
+        {% for p in result.positions %}
+        <tr>
+          <td><a href="/chart/{{ p.symbol }}">{{ p.symbol }}</a></td>
+          <td style="text-align:left; color:{{ '#4caf50' if p.source == 'Confirmed breakout' else ('#f9ab00' if p.source == 'Market Pressure' else '#9aa0a6') }};">{{ p.source }}</td>
+          <td>₹{{ '%.2f'|format(p.entry) }}</td>
+          <td class="pos">{% if p.target %}₹{{ '%.2f'|format(p.target) }}{% else %}—{% endif %}</td>
+          <td class="neg">₹{{ '%.2f'|format(p.stop) }}</td>
+          {% if mode == 'long_term' %}
+          <td class="neg">{% if p.sma_5d %}₹{{ '%.2f'|format(p.sma_5d) }}{% else %}—{% endif %}</td>
+          {% endif %}
+          <td>{{ p.shares }}</td>
+          <td>₹{{ '{:,.0f}'.format(p.allocated) }}</td>
+          <td>{{ p.pct_of_portfolio }}%</td>
+          <td class="neg">₹{{ '{:,.0f}'.format(p.risk_amount) }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %}
+
+    {% if result.skipped %}
+    <div class="card">
+      <h3 style="margin-top:0; font-size:14px;">Skipped candidates</h3>
+      <ul style="margin:0; padding-left:20px; color:#9aa0a6; font-size:13px;">
+        {% for s in result.skipped %}
+        <li>{{ s.symbol }} — {{ s.reason }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

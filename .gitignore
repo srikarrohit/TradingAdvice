@@ -6,11 +6,11 @@
 .env.*
 !.env.example
 
-# Kite Connect daily access token cache (data/kite_auth.py)
+# Kite Connect daily access token cache (archive/data/kite_auth.py)
 data_cache/kite_token.json
 data_cache/*token*.json
 
-# Per-user portfolio holdings + saved alert emails (signals/portfolio.py) --
+# Per-user portfolio holdings + saved alert emails (archive/signals/portfolio.py) --
 # real personal financial data, keyed by dashboard login username.
 data_cache/portfolios/
 
@@ -30,6 +30,13 @@ __pycache__/
 venv/
 .venv/
 *.egg-info/
+
+# --- Rust (rust/) ---
+rust/target/
+
+# Generated backtest sample data too large for git (906MB, exceeds GitHub's
+# 100MB file limit) -- regenerate via backtest/swing_day_backtest.py.
+backtest/swing_day_samples.csv
 
 # --- OS / editor cruft ---
 .DS_Store

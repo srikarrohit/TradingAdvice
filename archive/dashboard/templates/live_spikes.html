@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block content %}
+  <h2>🔥 Live spikes — right now</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    Watches the same live leaderboard as the <a href="/herd">Herd Mentality</a> page's top-10 buy/sell names, updated
+    every 2 seconds straight from the Kite tick stream — no page reload. Research signal only, not investment advice.
+  </p>
+
+  <div class="card" style="border-color:#5c522a;">
+    <h3 style="margin-top:0;">
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#221f14; color:#d4a72c; border:1px solid #5c522a; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700; vertical-align:middle; margin-right:6px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#d4a72c; animation: pulse 2s infinite;"></span>LIVE — updates every 2s</span>
+      Mid-spike right now
+    </h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-4px;">
+      Compares the last ~20 seconds against a noise-band baseline for each stock — its own normal volume rate plus
+      how much that rate naturally wobbles, blended from today's own session and the historical average for this SAME
+      time of day on prior sessions, whichever data is available. Only counts once the reading clearly breaks OUT of
+      that normal wobble, not just anything above a flat multiple of the average. If the window right before "now"
+      had already broken out, or this stock was flagged in the last 5 minutes, it's labeled "already running" instead
+      and left out of this list — the point is to catch a spike starting, not to keep re-flagging one already underway.
+    </p>
+    <table>
+      <tr><th>Symbol</th><th>Stage</th><th>Volume: normal → now</th><th>Price move (~20s)</th><th>Price</th></tr>
+      <tbody id="live-spikes-body">
+      <tr><td colspan="5" style="color:#9aa0a6;">Loading live data…</td></tr>
+      </tbody>
+    </table>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      NOT a predictor — this confirms a burst that's already underway, it does not forecast one before it starts, and
+      it is absolutely not a guarantee the move continues. Not backtested. Research signal only, not investment advice.
+    </p>
+  </div>
+
+  <div class="card" style="border-color:#5c2a2a;">
+    <h3 style="margin-top:0;">
+      <span style="display:inline-flex; align-items:center; gap:5px; background:#2a1414; color:#f44336; border:1px solid #5c2a2a; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:700; vertical-align:middle; margin-right:6px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f44336; animation: pulse 2s infinite;"></span>LIVE — updates every 2s</span>
+      Reversing after a spike
+    </h3>
+    <p style="color:#9aa0a6; font-size:12px; margin-top:-4px;">
+      The follow-up view: once a stock above has been flagged as a fresh spike, this tracks whether it's now pulling
+      back from the peak it reached since — a real pullback (not just noise off the high), with sell-side volume
+      actually dominating the pullback window. Only shown for stocks flagged as a spike in roughly the last 5 minutes —
+      this is a follow-up to a spike that JUST happened, not a general reversal scanner.
+    </p>
+    <table>
+      <tr><th>Symbol</th><th>Peak → Now</th><th>Pulled back</th><th>Sell-side volume</th><th>Since spike</th></tr>
+      <tbody id="spike-reversals-body">
+      <tr><td colspan="5" style="color:#9aa0a6;">Loading live data…</td></tr>
+      </tbody>
+    </table>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      NOT a predictor — confirms a pullback that's already underway, it does not forecast whether it continues or the
+      stock resumes climbing. Not backtested. Research signal only, not investment advice.
+    </p>
+  </div>
+
+  <script>
+  (function () {
+    function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    }); }
+    function renderSpike(r) {
+      var stageBadge = (r.stage === 'Early') ? 'badge-hold' : 'badge-sell';
+      var sourceNote = {
+        'today': "today's own avg",
+        'prev_day_time_of_day': 'normal for this time (no today data yet)',
+        'today+prev_day_blend': "today's avg, blended with normal-for-this-time"
+      }[r.avg_rate_source] || null;
+      var volTxt;
+      if (sourceNote && r.avg_volume_per_min !== null && r.avg_volume_per_min !== undefined) {
+        volTxt = Math.round(r.avg_volume_per_min).toLocaleString('en-IN') + ' → '
+          + Math.round(r.recent_volume_per_min).toLocaleString('en-IN') + ' shares/min';
+      } else {
+        volTxt = r.volume_rate_ratio.toFixed(1) + 'x the prior 10-min window (no average available yet)';
+      }
+      var moveCls = r.recent_price_change_pct >= 0 ? 'pos' : 'neg';
+      var moveSign = r.recent_price_change_pct >= 0 ? '+' : '';
+      return '<tr><td><a href="/chart/' + esc(r.symbol) + '">' + esc(r.symbol) + '</a></td>'
+        + '<td><span class="badge ' + stageBadge + '">' + esc(r.stage) + '</span></td>'
+        + '<td class="pos" title="' + esc(sourceNote || '') + '">' + volTxt + '</td>'
+        + '<td class="' + moveCls + '">' + moveSign + r.recent_price_change_pct.toFixed(2) + '%</td>'
+        + '<td>₹' + r.price.toFixed(2) + '</td></tr>';
+    }
+    function renderReversal(r) {
+      var sellTxt = (r.sell_volume_fraction !== null && r.sell_volume_fraction !== undefined)
+        ? (r.sell_volume_fraction * 100).toFixed(0) + '% sell-side'
+        : '—';
+      return '<tr><td><a href="/chart/' + esc(r.symbol) + '">' + esc(r.symbol) + '</a></td>'
+        + '<td>₹' + r.peak_price.toFixed(2) + ' → ₹' + r.current_price.toFixed(2) + '</td>'
+        + '<td class="neg">-' + r.pullback_pct.toFixed(2) + '%</td>'
+        + '<td class="neg">' + sellTxt + '</td>'
+        + '<td>' + Math.round(r.seconds_since_spike) + 's ago</td></tr>';
+    }
+    function poll() {
+      fetch('/api/live-triggers').then(function (resp) { return resp.json(); }).then(function (data) {
+        var body = document.getElementById('live-spikes-body');
+        if (body) {
+          var rows = data.live_spikes;
+          body.innerHTML = (!rows || rows.length === 0)
+            ? '<tr><td colspan="5" style="color:#9aa0a6;">No fresh spikes right now — watching live.</td></tr>'
+            : rows.map(renderSpike).join('');
+        }
+        var revBody = document.getElementById('spike-reversals-body');
+        if (revBody) {
+          var revRows = data.spike_reversals;
+          revBody.innerHTML = (!revRows || revRows.length === 0)
+            ? '<tr><td colspan="5" style="color:#9aa0a6;">No reversals right now — watching live.</td></tr>'
+            : revRows.map(renderReversal).join('');
+        }
+      }).catch(function () { /* transient poll failure -- next tick retries, no need to surface this */ });
+    }
+    poll();
+    setInterval(poll, 2000);
+  })();
+  </script>
+{% endblock %}

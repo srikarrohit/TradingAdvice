@@ -1,0 +1,96 @@
+name: Deploy to trading server
+
+# Manual trigger only (Actions tab -> this workflow -> Run workflow) --
+# this pushes code to a live production trading server, not something that
+# should fire automatically on every push to master.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate Python files compile
+        run: |
+          find archive backtest common -name '*.py' -print0 | xargs -0 -n1 python -m py_compile
+
+      - name: Build deploy tarball
+        run: |
+          # *.csv excluded: backtest/ data files (feature_history.csv etc.) are
+          # generated/maintained independently on each machine -- this is a code
+          # deploy, not a data sync, and clobbering the server's own backtest
+          # output history would be a real (if quiet) data loss.
+          tar czf /tmp/deploy.tar.gz \
+            --exclude='__pycache__' \
+            --exclude='*.pyc' \
+            --exclude='*.csv' \
+            archive backtest common config.yaml requirements.txt deploy README.md
+
+      - name: Prepare transitional dashboard/app.py shim
+        run: |
+          # The live systemd unit's ExecStart still points at the OLD
+          # dashboard/app.py path (root-owned /etc/systemd/system/
+          # trade-dashboard.service -- not edited by this workflow, since
+          # that needs sudo and this workflow has no interactive root
+          # prompt to give). This shim keeps that ExecStart working
+          # unmodified while the real app lives at archive/dashboard/app.py
+          # -- see archive/README.md.
+          cat > /tmp/dashboard_app_shim.py <<'EOF'
+          import runpy
+          from pathlib import Path
+
+          runpy.run_path(str(Path(__file__).resolve().parent.parent / "archive" / "dashboard" / "app.py"), run_name="__main__")
+          EOF
+
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.TRADINGSERVER_SSH_KEY }}" > ~/.ssh/tradingserver.pem
+          chmod 600 ~/.ssh/tradingserver.pem
+          ssh-keyscan -H "${{ secrets.TRADINGSERVER_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Ship tarball + shim to server
+        run: |
+          scp -i ~/.ssh/tradingserver.pem /tmp/deploy.tar.gz /tmp/dashboard_app_shim.py \
+            "ec2-user@${{ secrets.TRADINGSERVER_HOST }}:/tmp/"
+
+      - name: Deploy on server (backup -> replace -> extract -> shim)
+        run: |
+          ssh -i ~/.ssh/tradingserver.pem "ec2-user@${{ secrets.TRADINGSERVER_HOST }}" '
+            set -euo pipefail
+            cd ~/trade-market
+            STAMP=$(date +%Y%m%d-%H%M%S)
+
+            echo "Backing up current live tree..."
+            tar czf ~/trade-market-backup-${STAMP}.tar.gz \
+              --exclude=data_cache --exclude=output --exclude=logs --exclude=__pycache__ \
+              -C ~ trade-market
+            echo "Backup: ~/trade-market-backup-${STAMP}.tar.gz"
+
+            echo "Removing old flat-layout dirs/files that archive/ now replaces..."
+            rm -rf data signals notify dashboard \
+              run_daily.py run_fo_commodities.py run_momentum_shift.py \
+              run_premarket.py run_scalp.py run_sell_alerts.py run_range_feasibility.py
+
+            echo "Extracting new layout..."
+            tar xzf /tmp/deploy.tar.gz -C ~/trade-market
+            rm -f /tmp/deploy.tar.gz
+
+            echo "Installing transitional dashboard/app.py shim..."
+            mkdir -p dashboard
+            cp /tmp/dashboard_app_shim.py dashboard/app.py
+            rm -f /tmp/dashboard_app_shim.py
+
+            echo "Done. Cron wrapper scripts now call archive/run_*.py directly and"
+            echo "take effect on their next scheduled firing -- no restart needed."
+          '
+
+      - name: Remaining manual step reminder
+        run: |
+          echo "::notice::Deploy complete. The running dashboard process is still serving the OLD code (safe, just stale) until someone with a real shell runs: sudo systemctl restart trade-dashboard"

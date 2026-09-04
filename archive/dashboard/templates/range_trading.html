@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% set auto_refresh_seconds = 60 %}
+{% block content %}
+  <h2>Range trading — buy low, sell high, backtested</h2>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-8px;">
+    A trade plan per stock: buy near the predicted LOW, sell near the predicted HIGH. Every stock below cleared three
+    gates: <strong style="color:#e6e6e6;">feasibility</strong> (at least 75% of its days over the last 5 years were
+    themselves a genuine range day, &lt;3% daily range — this stock usually ranges, not just happens to look quiet
+    today), <strong style="color:#e6e6e6;">trend</strong> (rising on the whole — price above its own 50-day average,
+    no sharp recent decline — a tiny daily range every day while grinding steadily lower doesn't belong here), and
+    <strong style="color:#e6e6e6;">accuracy</strong> (a PROVEN out-of-sample rate of at least 70% for this exact
+    stock — see below — not shown at all if unproven). Refreshed every ~15 minutes throughout the trading day, not a
+    live tick feed.
+  </p>
+  <p style="color:#9aa0a6; font-size:12px; margin-top:-4px;">
+    <strong style="color:#e6e6e6;">How the band is built:</strong> this stock's own typical-swing WIDTH estimate, used
+    directly — NOT artificially widened or narrowed to chase a separate target metric. A walk-forward-backtested
+    blend of this stock's own recency-weighted volatility (EWMA), yesterday's own range, a 2-day autocorrelation
+    term, and the trailing month's average range (see backtest/swing_day_backtest.py — beats naive "today =
+    yesterday" and "today = my own long-run average" baselines out-of-sample). Tested and DELIBERATELY excluded a
+    directional/momentum term — yesterday's price direction predicting today's turned out to have essentially zero
+    correlation (0.02) across 2.9M real historical days, so leaning the band up or down based on recent trend would
+    be an unbacked guess, not a real signal. <strong style="color:#e6e6e6;">Where the band is CENTERED</strong> is
+    the current live price, re-anchored every ~15-minute cycle — not a fixed pre-market guess frozen on yesterday's
+    close, so it reflects whatever has already happened in today's own session by the time you're looking at it.
+    <strong style="color:#e6e6e6;">Accuracy</strong> reports how often, out-of-sample, THIS stock's own width
+    estimate has landed within a reasonable tolerance (half to 1.5x) of what actually happened — universe-wide
+    median 78.5%. A fair "how far either side of the current price" estimate, NOT a claim price is equally likely to
+    move up vs down from here.
+  </p>
+  <p style="color:#d4a72c; font-size:12px; margin-top:-4px;">
+    Research signal only, not investment advice.
+  </p>
+
+  <div class="card" style="padding:16px;">
+    <form method="get" action="/range-trading" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+      <div>
+        <label style="display:block; color:#9aa0a6; font-size:12px; margin-bottom:4px;">Amount to invest (₹) — full amount, per stock below</label>
+        <input type="number" name="amount" value="{{ amount or '' }}" min="1000" step="1000" placeholder="e.g. 20000"
+               style="padding:8px 12px; background:#0f1115; border:1px solid #262a35; border-radius:6px; color:#e6e6e6; font-size:14px; width:280px;">
+      </div>
+      <button type="submit" style="padding:9px 20px; background:#8ab4f8; color:#0f1115; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Calculate</button>
+    </form>
+    <p style="color:#9aa0a6; font-size:11px; margin:10px 0 0;">
+      Each row below shows what happens if the WHOLE amount goes into JUST THAT stock — not split across the list,
+      not risk-sized. Entry is the Buy price column (the predicted low, the level you'd actually place a limit buy
+      order at). Figures subtract real, itemized Groww INTRADAY charges (brokerage, STT, exchange charges, SEBI
+      charges, stamp duty, GST — not a flat %). No portfolio total is shown — every row assumes the SAME whole
+      amount independently, so adding them up would imply investing it multiple times over.
+    </p>
+  </div>
+
+  {% if not feasible_rows %}
+  <div class="card"><p style="color:#9aa0a6;">No stocks currently clear all three gates (feasibility, trend, and a
+    PROVEN &ge;70% out-of-sample accuracy) — check back later in the session, or after the next
+    <code>run_range_feasibility.py</code> cycle.</p></div>
+  {% else %}
+  <div class="card" style="border-color:#2a5c8a;">
+    <h3 style="margin-top:0;">Trade plan today — backtested, ≥70% accuracy</h3>
+    <table>
+      <tr>
+        <th>Symbol</th><th>Feasibility (5yr)</th><th>Confidence (today)</th><th>1mo trend</th><th>Current price</th><th>Buy price</th><th>Target</th><th>Stop</th><th>Accuracy</th>
+        {% if amount %}<th>Shares</th><th>Gross profit (target)</th><th>Gross loss (stop)</th><th>Brokerage &amp; charges</th><th>Net profit (target)</th><th>Net loss (stop)</th>{% endif %}
+      </tr>
+      {% for r in feasible_rows %}
+      <tr>
+        <td><a href="/chart/{{ r.symbol }}">{{ r.symbol }}</a></td>
+        <td class="pos" title="% of the last 5 years' days that were themselves a genuine range day">{{ '%.0f'|format(r.range_day_frequency_pct) }}% of days</td>
+        <td class="{{ 'pos' if r.range_trading_confidence_pct >= 65 else ('neg' if r.range_trading_confidence_pct <= 35 else '') }}" title="{{ r.swing_day_label }}">
+          {{ '%.0f'|format(r.range_trading_confidence_pct) }}%
+        </td>
+        <td class="{{ 'pos' if r.trend_1mo_pct and r.trend_1mo_pct >= 0 else 'neg' }}" title="Price change over the last ~21 trading days -- already required to be non-negative (rising on the whole, via _daily_trend_bullish) to appear on this list at all">
+          {% if r.trend_1mo_pct is defined and r.trend_1mo_pct is not none %}{{ '%+.1f'|format(r.trend_1mo_pct) }}%{% else %}—{% endif %}
+        </td>
+        <td title="Live price as of this cycle -- the band's center point">₹{{ '%.2f'|format(r.current_price) if r.current_price is defined and r.current_price is not none else '—' }}</td>
+        <td title="Predicted low -- this stock's own backtested typical-swing estimate, centered on the current price">₹{{ '%.2f'|format(r.buy_price) }}</td>
+        <td class="pos" title="Predicted high -- the same swing estimate's upper bound">₹{{ '%.2f'|format(r.target) }}</td>
+        <td class="neg" title="A small buffer below the buy price -- the buy price itself is the estimated boundary, not a hard floor">₹{{ '%.2f'|format(r.stop) }}</td>
+        <td class="pos" title="Out-of-sample rate this stock's own swing estimate has landed within 0.5x-1.5x the actual realized range -- rows below 70% are excluded entirely, not just marked">
+          {% if r.prediction_accuracy_pct is defined and r.prediction_accuracy_pct is not none %}{{ '%.0f'|format(r.prediction_accuracy_pct) }}%{% else %}—{% endif %}
+        </td>
+        {% if amount %}
+          {% if r.shares %}
+          <td>{{ r.shares }}</td>
+          <td class="pos">{% if r.gross_profit_if_target %}₹{{ '{:,.0f}'.format(r.gross_profit_if_target) }}{% else %}—{% endif %}</td>
+          <td class="neg">{% if r.gross_loss_if_stop %}₹{{ '{:,.0f}'.format(r.gross_loss_if_stop) }}{% else %}—{% endif %}</td>
+          <td title="Itemized: brokerage (min ₹20 or 0.1%/order) + STT + exchange charges + SEBI charges + stamp duty + GST, both legs of the round trip">
+            {% if r.charges_if_target %}₹{{ '%.2f'|format(r.charges_if_target) }} (target) / ₹{{ '%.2f'|format(r.charges_if_stop) }} (stop){% elif r.charges_if_stop %}₹{{ '%.2f'|format(r.charges_if_stop) }}{% else %}—{% endif %}
+          </td>
+          <td class="pos">{% if r.net_profit_if_target %}₹{{ '{:,.0f}'.format(r.net_profit_if_target) }}{% else %}—{% endif %}</td>
+          <td class="neg">{% if r.net_loss_if_stop %}₹{{ '{:,.0f}'.format(r.net_loss_if_stop) }}{% else %}—{% endif %}</td>
+          {% else %}
+          <td colspan="6" style="color:#9aa0a6;">{{ r.sizing_skipped_reason or "Couldn't size a position" }}</td>
+          {% endif %}
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </table>
+    <p style="color:#9aa0a6; font-size:11px; margin-top:10px; margin-bottom:0;">
+      Capped to the top 10 by today's confidence (then feasibility, then price as tiebreakers).
+    </p>
+  </div>
+  {% endif %}
+{% endblock %}

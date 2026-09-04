@@ -1,0 +1,17 @@
+[package]
+name = "ml"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+common = { workspace = true }
+serde = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+# TODO: `ort` (ONNX runtime bindings) only ships prebuilt binaries for the
+# MSVC target on Windows, not GNU/MinGW -- re-add once Visual Studio Build
+# Tools (C++ workload) is installed and the active rustup toolchain is
+# switched to stable-x86_64-pc-windows-msvc (see rust/README.md).
+# Loads the ONNX export of backtest/train_model.py's sklearn ensemble
+# (skl2onnx) -- signals/ml_model.py port.
+# ort = "2.0.0-rc.9"
